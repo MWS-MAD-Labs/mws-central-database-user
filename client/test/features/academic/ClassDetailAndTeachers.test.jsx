@@ -70,6 +70,12 @@ function classDetailRoutes({ klass = classFixture(), assignments = [activeAssign
   ]
 }
 
+// The subjects the form of the teacher assignment offers.
+const subjectsRoute = {
+  path: /^\/api\/admin\/subjects(?:\?.*)?$/,
+  response: () => jsonResponse({ data: [{ id: 'subject-art', name: 'Art', created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z' }, { id: 'subject-science', name: 'Science', created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z' }], paging: { current_page: 1, total_page: 1, total_item: 2, size: 100 } }),
+}
+
 describe('ClassDetailPage', () => {
   it('loads class, teacher, roster, and option data with permission-aware actions', async () => {
     const fetchMock = createFetchRouter(classDetailRoutes())
@@ -222,6 +228,7 @@ describe('TeacherAssignmentsSection', () => {
   it('lists teacher candidates from the server by role and derives subject payloads', async () => {
     const onAssign = mock(() => {})
     const fetchMock = createFetchRouter([
+      subjectsRoute,
       {
         path: /^\/api\/admin\/classes\/class-1\/teacher-candidates(?:\?.*)?$/,
         response: ({ url }) => {
@@ -257,7 +264,8 @@ describe('TeacherAssignmentsSection', () => {
       expect(fetchMock.mock.calls.some(([url]) => String(url).includes('role=SUBJECT_TEACHER'))).toBe(true),
     )
     await user.click(await screen.findByRole('checkbox', { name: /Sari Science/ }))
-    expect(within(dialog).getByPlaceholderText('e.g. Visual Arts')).toHaveValue('Science')
+    // The subject starts from the job position, shown in the same searchable select as the role.
+    expect(within(dialog).getByRole('button', { name: 'Science' })).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Add assignment' }))
     const confirmDialog = screen.getByRole('dialog', { name: 'Confirm teacher assignment' })
     await user.click(within(confirmDialog).getByRole('button', { name: 'Add assignment' }))
@@ -273,6 +281,58 @@ describe('TeacherAssignmentsSection', () => {
         }),
       },
     ])
+  })
+
+  it('takes the subject from the list of subjects, or one written that is not in it yet', async () => {
+    const onAssign = mock(() => {})
+    globalThis.fetch = createFetchRouter([
+      subjectsRoute,
+      {
+        path: /^\/api\/admin\/classes\/class-1\/teacher-candidates(?:\?.*)?$/,
+        response: () => jsonResponse({ data: teachingEmployees.filter((employee) => employee.id !== 'employee-home'), paging: { current_page: 1, total_page: 1, total_item: 1, size: 10 } }),
+      },
+    ])
+    const { user } = renderAcademic(
+      <TeacherAssignmentsSection
+        assignments={[]}
+        currentClassId="class-1"
+        academicYearStartDate="2026-07-01T00:00:00.000Z"
+        canWrite
+        onAssign={onAssign}
+        onEnd={() => {}}
+        onRemove={() => {}}
+        onReopen={() => {}}
+        onBulkMove={() => {}}
+      />,
+    )
+    // The dialog closes once the assignment is added, so each one opens it again.
+    const openAndPick = async () => {
+      await user.click(screen.getByRole('button', { name: 'Assign teacher' }))
+      const dialog = screen.getByRole('dialog', { name: 'Assign Teacher' })
+      if (within(dialog).queryByRole('button', { name: 'Homeroom' })) {
+        await user.click(within(dialog).getByRole('button', { name: 'Homeroom' }))
+        await user.click(screen.getByRole('option', { name: 'Subject Teacher' }))
+      }
+      await user.click(await screen.findByRole('checkbox', { name: /Sari Science/ }))
+      return dialog
+    }
+    const confirm = async (dialog, expected) => {
+      await user.click(within(dialog).getByRole('button', { name: 'Add assignment' }))
+      const confirmDialog = screen.getByRole('dialog', { name: 'Confirm teacher assignment' })
+      await user.click(within(confirmDialog).getByRole('button', { name: 'Add assignment' }))
+      expect(onAssign).toHaveBeenLastCalledWith([expect.objectContaining({ payload: expect.objectContaining({ subject: expected }) })])
+    }
+
+    const first = await openAndPick()
+    await user.click(within(first).getByRole('button', { name: 'Science' }))
+    await user.click(await screen.findByRole('option', { name: 'Art' }))
+    await confirm(first, 'Art')
+
+    const second = await openAndPick()
+    await user.click(within(second).getByRole('button', { name: 'Science' }))
+    await user.type(screen.getByPlaceholderText('Search or add a subject'), 'Robotics')
+    await user.click(await screen.findByRole('option', { name: /Robotics/ }))
+    await confirm(second, 'Robotics')
   })
 
   it('shows an intern candidate returned for the Subject Teacher role', async () => {
