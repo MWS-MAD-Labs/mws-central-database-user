@@ -135,6 +135,8 @@ const subjectResource = {
   icon: GraduationCap,
   api: subjectsApi,
   itemLabel: 'subjects',
+  pillar: true,
+  description: 'Subjects and activities taught in classes. A subject placed under a pillar of the philosophy of the school is in the Mid Semester report.',
 }
 
 const scopeResource = {
