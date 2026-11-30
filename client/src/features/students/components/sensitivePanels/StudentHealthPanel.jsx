@@ -9,11 +9,13 @@ import {
   Field,
   LimitedField,
   SearchableSelect,
+  TextInput,
 } from '../../../../components/ui/FormControls.jsx'
 import { PanelMessage } from '../../../../components/ui/PanelMessage.jsx'
 import { StatusBadge } from '../../../../components/ui/StatusBadge.jsx'
 import { cleanPayload, dateInputFromIso, isoFromDateInput, trimmedOrUndefined } from '../../../../lib/form.js'
 import { enumOptions, formatDate, formatStatus, statusTone } from '../../../../lib/format.js'
+import { LIMITS } from '../../../../lib/limits.js'
 import { forgetReveal, hasRecentReveal, rememberReveal } from '../../../../lib/piiRevealMemory.js'
 import { bloodTypes, healthNoteStatuses, studentSensitiveApi } from '../../api/studentSensitiveApi.js'
 import { DialogFooter, PanelFrame, SensitiveDataReveal, SummaryCard } from './panelPrimitives.jsx'
@@ -133,6 +135,8 @@ export function StudentHealthPanel({ studentId, canWrite, canViewSensitive }) {
           value={recordQuery.data?.needs_assistance ? 'Yes' : 'No'}
           tone={recordQuery.data?.needs_assistance ? 'amber' : 'green'}
         />
+        <SummaryCard label="Height" value={recordQuery.data?.height_cm != null ? `${recordQuery.data.height_cm} cm` : 'Not measured'} />
+        <SummaryCard label="Weight" value={recordQuery.data?.weight_kg != null ? `${recordQuery.data.weight_kg} kg` : 'Not measured'} />
       </div>
 
       {(notesQuery.data || []).length === 0 ? (
@@ -251,17 +255,38 @@ function HealthNoteDialog({ dialog, isSubmitting, onClose, onSubmit }) {
   )
 }
 
+// Digits with one dot and one decimal at most, so nothing but a measure can be typed.
+const cleanMeasure = (raw) => {
+  const [whole = '', ...rest] = raw.replace(/[^\d.]/g, '').split('.')
+  return rest.length === 0 ? whole.slice(0, 3) : `${whole.slice(0, 3)}.${rest.join('').slice(0, 1)}`
+}
+
+const measureError = (text, name, min, max) => {
+  if (text === '') return undefined
+  const value = Number(text)
+  if (!Number.isFinite(value) || value < min || value > max) return `${name} is between ${min} and ${max}.`
+  return undefined
+}
+
 function HealthInformationDialog({ healthRecord, isSubmitting, onClose, onSubmit }) {
   const [values, setValues] = useState(() => ({
     blood_type: healthRecord?.blood_type || '',
     needs_assistance: Boolean(healthRecord?.needs_assistance),
+    height_cm: healthRecord?.height_cm != null ? String(healthRecord.height_cm) : '',
+    weight_kg: healthRecord?.weight_kg != null ? String(healthRecord.weight_kg) : '',
   }))
+  const heightError = measureError(values.height_cm, 'Height', LIMITS.HEIGHT_CM_MIN, LIMITS.HEIGHT_CM_MAX)
+  const weightError = measureError(values.weight_kg, 'Weight', LIMITS.WEIGHT_KG_MIN, LIMITS.WEIGHT_KG_MAX)
 
   function submit(event) {
     event.preventDefault()
+    if (heightError || weightError) return
     onSubmit({
       blood_type: values.blood_type || undefined,
       needs_assistance: values.needs_assistance,
+      // An empty box takes the measure away.
+      height_cm: values.height_cm === '' ? null : Number(values.height_cm),
+      weight_kg: values.weight_kg === '' ? null : Number(values.weight_kg),
     })
   }
 
@@ -277,6 +302,14 @@ function HealthInformationDialog({ healthRecord, isSubmitting, onClose, onSubmit
             searchPlaceholder="Search Blood Type"
           />
         </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Height (cm)" error={heightError}>
+            <TextInput inputMode="decimal" invalid={Boolean(heightError)} value={values.height_cm} placeholder="e.g. 153.5" onChange={(event) => setValues({ ...values, height_cm: cleanMeasure(event.target.value) })} />
+          </Field>
+          <Field label="Weight (kg)" error={weightError}>
+            <TextInput inputMode="decimal" invalid={Boolean(weightError)} value={values.weight_kg} placeholder="e.g. 57" onChange={(event) => setValues({ ...values, weight_kg: cleanMeasure(event.target.value) })} />
+          </Field>
+        </div>
         <label className="flex min-h-11 items-center gap-3 rounded-xl border border-(--mws-line) bg-white px-3 py-2.5 text-sm text-(--mws-charcoal)">
           <input type="checkbox" className="h-4 w-4 accent-(--mws-burgundy)" checked={values.needs_assistance} onChange={(event) => setValues({ ...values, needs_assistance: event.target.checked })} />
           <span className="font-medium">Needs Assistance</span>

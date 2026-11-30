@@ -72,7 +72,7 @@ export const INTERNAL_API_ENDPOINTS: InternalApiEndpointDoc[] = [
     scope: API_SCOPES.STUDENTS_HEALTH_READ,
     title: "Student health information",
     group: "Students",
-    purpose: "Gives a student's health information and special needs.",
+    purpose: "Gives a student's health information and special needs, with the last height and weight and every vaccine with whether the student has had it.",
   },
   {
     method: "GET",

@@ -181,6 +181,8 @@ export class HealthRecordService {
               data: {
                 blood_type: createRequest.blood_type ?? null,
                 needs_assistance: createRequest.needs_assistance ?? false,
+                height_cm: createRequest.height_cm ?? null,
+                weight_kg: createRequest.weight_kg ?? null,
                 deleted_at: null,
               },
             })
@@ -189,6 +191,8 @@ export class HealthRecordService {
                 student_id: createRequest.student_id,
                 blood_type: createRequest.blood_type,
                 needs_assistance: createRequest.needs_assistance ?? false,
+                height_cm: createRequest.height_cm ?? null,
+                weight_kg: createRequest.weight_kg ?? null,
               },
             });
 
@@ -254,6 +258,8 @@ export class HealthRecordService {
         data: {
           blood_type: updateRequest.blood_type,
           needs_assistance: updateRequest.needs_assistance,
+          height_cm: updateRequest.height_cm,
+          weight_kg: updateRequest.weight_kg,
         },
       });
 

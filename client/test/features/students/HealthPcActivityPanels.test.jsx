@@ -44,6 +44,35 @@ describe('StudentHealthPanel mutations', () => {
     )).toBe(true))
   })
 
+  it('takes the height and the weight with one decimal at most, says what is out of range, and sends an empty box as taking the measure away', async () => {
+    sessionStorage.setItem('pii-reveal:student-health:student-1', String(Date.now()))
+    const fetchMock = createFetchRouter([
+      { path: '/api/admin/students/student-1/health-record', response: ({ method }) => method === 'PATCH' ? jsonResponse({ data: { blood_type: null, needs_assistance: false, height_cm: 153.5, weight_kg: null } }) : jsonResponse({ data: { blood_type: null, needs_assistance: false, height_cm: null, weight_kg: 57 } }) },
+      { path: '/api/admin/students/student-1/health-notes?category=HEALTH_INFO', response: jsonResponse({ data: [] }) },
+    ])
+    globalThis.fetch = fetchMock
+    const { user } = renderPanel(<StudentHealthPanel studentId="student-1" canWrite canViewSensitive />)
+    expect(await screen.findByText('57 kg')).toBeVisible()
+    expect(screen.getAllByText('Not measured')).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'Edit Health Information' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit Health Information' })
+    const height = within(dialog).getByPlaceholderText('e.g. 153.5')
+    const weight = within(dialog).getByPlaceholderText('e.g. 57')
+    await user.type(height, '15x3.57')
+    expect(height).toHaveValue('153.5')
+    await user.clear(weight)
+    await user.type(height, '9')
+    await user.clear(height)
+    await user.type(height, '10')
+    expect(within(dialog).getByText('Height is between 30 and 250.')).toBeVisible()
+    await user.clear(height)
+    await user.type(height, '153.5')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, options]) => url.endsWith('/health-record') && options.method === 'PATCH' && JSON.stringify(JSON.parse(options.body)) === JSON.stringify({ needs_assistance: false, height_cm: 153.5, weight_kg: null }))).toBe(true))
+  })
+
   it('edits health data without delete or restore controls', async () => {
     sessionStorage.setItem('pii-reveal:student-health:student-1', String(Date.now()))
     const note = {

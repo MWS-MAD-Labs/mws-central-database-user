@@ -8,6 +8,7 @@ import {
   EnrollmentTest,
   HealthRecordTest,
   HealthNoteTest,
+  VaccineRecordTest,
   ConsentTest,
   ParentGuardianTest,
   PCActivityTest,
@@ -50,6 +51,7 @@ async function cleanup() {
   await prismaClient.syncLog.deleteMany({});
   await ConsentTest.delete();
   await HealthNoteTest.delete();
+  await VaccineRecordTest.delete();
   await HealthRecordTest.delete();
   await ParentGuardianTest.delete();
   await PCActivityTest.delete();
@@ -581,6 +583,31 @@ describe("Student internal API", () => {
       });
       expect(auditLog.entity_type).toBe("Student");
       expect(auditLog.entity_id).toBe(person.student!.id);
+    });
+
+    it("should give the height, the weight and every vaccine with whether the student has had it", async () => {
+      const { token } = await ApiClientTest.createWithToken({ scopeNames: [HEALTH_SCOPE] });
+      const person = await StudentTest.create({
+        email: "health_measures@millennia21.id",
+        nis: "9500303",
+        currentGradeId: gradeId,
+        joinGradeId: gradeId,
+        joinAcademicYearId: academicYearId,
+      });
+      await prismaClient.healthRecord.create({ data: { student_id: person.student!.id, height_cm: 153.5, weight_kg: 57 } });
+      await VaccineRecordTest.create({ studentId: person.student!.id, vaccineType: "POLIO", received: true });
+      await VaccineRecordTest.create({ studentId: person.student!.id, vaccineType: "BCG", received: false });
+
+      const response = await TestRequest.get(`/api/internal/students/${person.student!.id}/health`, undefined, authHeader(token));
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(body.data).toMatchObject({ height_cm: 153.5, weight_kg: 57 });
+      expect(body.data.vaccines).toHaveLength(8);
+      expect(body.data.vaccines.find((row: { vaccine_type: string }) => row.vaccine_type === "POLIO")).toEqual({ vaccine_type: "POLIO", received: true });
+      expect(body.data.vaccines.find((row: { vaccine_type: string }) => row.vaccine_type === "BCG").received).toBe(false);
+      // A vaccine with no record is not received.
+      expect(body.data.vaccines.find((row: { vaccine_type: string }) => row.vaccine_type === "MMR").received).toBe(false);
     });
 
     it("should reject a client that lacks the health scope", async () => {
