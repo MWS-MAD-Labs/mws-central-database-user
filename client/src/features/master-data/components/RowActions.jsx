@@ -1,4 +1,4 @@
-import { Edit, Eye, Trash2, Users } from 'lucide-react'
+import { BookOpen, Edit, Eye, Trash2, Users } from 'lucide-react'
 import { Button } from '../../../components/ui/Button.jsx'
 
 export function RowActions({
@@ -8,6 +8,7 @@ export function RowActions({
   deleteTitle,
   onView,
   onManageMentors,
+  onManageSubjects,
   onEdit,
   onDelete,
 }) {
@@ -21,6 +22,11 @@ export function RowActions({
       {onManageMentors ? (
         <Button type="button" variant="ghost" onClick={onManageMentors} size="icon" aria-label="Mentors" title="Mentors">
           <Users size={15} />
+        </Button>
+      ) : null}
+      {onManageSubjects ? (
+        <Button type="button" variant="ghost" onClick={onManageSubjects} disabled={disabled} size="icon" aria-label="Subjects" title="Subjects">
+          <BookOpen size={15} />
         </Button>
       ) : null}
       {onEdit ? (
