@@ -1553,6 +1553,7 @@ model Grade {
   student_mutation_history         StudentMutationHistory[] @relation("StudentMutationJoinGrade")
   student_mutation_history_current StudentMutationHistory[] @relation("StudentMutationCurrentGrade")
   pc_activity_room_grades          PcActivityRoomGrade[]
+  subjects                         GradeSubject[]
 
   @@map("grades")
 }
@@ -1620,10 +1621,26 @@ model MasterSubject {
   // Empty until the subject is placed under a pillar; it is not in the Mid Semester report before that.
   pillar      ReportPillar?
   assignments ClassTeacherAssignment[]
+  grades      GradeSubject[]
   created_at  DateTime                 @default(now())
   updated_at  DateTime                 @updatedAt
 
   @@map("master_subjects")
+}
+
+// A subject of a grade. A class of the grade has it taught by its subject teacher, or by its homeroom teacher when it has none. The apps that sync classes
+// (Learnspace) read the list, so which subjects a homeroom teacher holds is told here and not in each app.
+model GradeSubject {
+  id         String        @id @default(cuid())
+  grade_id   String
+  grade      Grade         @relation(fields: [grade_id], references: [id], onDelete: Cascade)
+  subject_id String
+  subject    MasterSubject @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  created_at DateTime      @default(now())
+
+  @@unique([grade_id, subject_id])
+  @@index([subject_id])
+  @@map("grade_subjects")
 }
 
 model ClassTeacherAssignment {

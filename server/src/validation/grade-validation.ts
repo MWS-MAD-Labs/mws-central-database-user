@@ -41,6 +41,16 @@ export class GradeValidation {
       .nullish(),
   });
 
+  // The whole set of subjects of a grade, replacing the one there is.
+  static readonly SET_SUBJECTS = z
+    .object({
+      id: z.string().min(1, "Grade ID is required"),
+      subject_ids: z
+        .array(z.string().min(1, "Subject ID cannot be empty"))
+        .max(LIMITS.GRADE_SUBJECTS_MAX, `A grade can have up to ${LIMITS.GRADE_SUBJECTS_MAX} subjects`),
+    })
+    .strict();
+
   static readonly DELETE = z.object({
     id: z.string().min(1, "Grade ID is required"),
   });

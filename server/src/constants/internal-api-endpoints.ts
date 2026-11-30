@@ -167,6 +167,14 @@ export const INTERNAL_API_ENDPOINTS: InternalApiEndpointDoc[] = [
   },
   {
     method: "GET",
+    path: "/api/internal/grade-subjects",
+    scope: API_SCOPES.CLASSES_READ,
+    title: "Subjects of each grade",
+    group: "Classes and Teachers",
+    purpose: "Lists the subjects of every grade, each with the pillar of the philosophy of the school it is under. A class has a subject of its grade taught by its subject teacher, or by its homeroom teacher when it has none.",
+  },
+  {
+    method: "GET",
     path: "/api/internal/class-teacher-assignments",
     scope: API_SCOPES.CLASS_TEACHER_ASSIGNMENTS_READ,
     title: "Classes a teacher is assigned to",

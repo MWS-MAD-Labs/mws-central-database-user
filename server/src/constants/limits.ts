@@ -16,6 +16,7 @@ export const LIMITS = {
   GRADE_LEVEL_MAX: 20,
   GRADE_AGE_MIN: 3,
   GRADE_AGE_MAX: 30,
+  GRADE_SUBJECTS_MAX: 60,
   // Academic years: the year the name starts with, and the years the dates may fall in.
   ACADEMIC_YEAR_MIN: 2000,
   ACADEMIC_YEAR_MAX: 2100,
