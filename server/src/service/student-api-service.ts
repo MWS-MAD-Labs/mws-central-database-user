@@ -12,6 +12,7 @@ import {
   VaccineType,
   type Prisma,
 } from "../generated/prisma/client";
+import { API_SCOPES } from "../constants/api-scopes";
 import { prismaClient } from "../lib/prisma";
 import { IEP_TEAM_POSITIONS } from "../constants/iep-team-positions";
 import { ResponseError } from "../error/response-error";
@@ -170,6 +171,8 @@ export class StudentApiService {
       AND: [{ email: { not: null } }, { email: { not: "" } }],
       student: { deleted_at: null, status: StudentStatus.ACTIVE },
     };
+    // The number of a parent is given only to a client that may read the students, not to one that only has the guardians scope.
+    const withPhone = client.scopes.includes(API_SCOPES.STUDENTS_READ);
     const response = await paginate(listRequest.page, listRequest.size, {
       count: () => prismaClient.parentGuardian.count({ where }),
       findMany: () =>
@@ -188,6 +191,7 @@ export class StudentApiService {
               email: row.email!.trim().toLowerCase(),
               type: row.type,
               is_primary: row.is_primary,
+              ...(withPhone ? { phone: (row.phone ?? row.legacy_phone)?.trim() || null } : {}),
             })),
           ),
     });

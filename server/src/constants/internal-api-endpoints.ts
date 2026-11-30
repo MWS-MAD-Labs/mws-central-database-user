@@ -48,7 +48,7 @@ export const INTERNAL_API_ENDPOINTS: InternalApiEndpointDoc[] = [
     title: "Student guardians",
     group: "Students",
     purpose: "Lists the parents and guardians with an email address of active students: name, email, type, and which student.",
-    note: "Does not return phone numbers or addresses.",
+    note: "Does not return addresses. The phone number of the parent (`phone`) is given only when the token also has the students scope.",
   },
   {
     method: "GET",

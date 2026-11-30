@@ -123,7 +123,8 @@ export type SpecialEducationStudentResponse = {
 
 export type IepTeamPerson = { person_id: string; full_name: string };
 
-// A parent or guardian a Central student has an email for. Phone and address stay in Central.
+// A parent or guardian a Central student has an email for. The address stays in Central, and so does the phone unless the client also holds the student
+// scope: then `phone` is the number of the parent (null when there is none).
 export type GuardianContactResponse = {
   id: string;
   student_id: string;
@@ -131,6 +132,7 @@ export type GuardianContactResponse = {
   email: string;
   type: ParentType;
   is_primary: boolean;
+  phone?: string | null;
 };
 
 export type StudentListPerson = StudentLookupPerson & {

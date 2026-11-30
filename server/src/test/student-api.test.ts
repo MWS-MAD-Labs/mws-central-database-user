@@ -1260,6 +1260,24 @@ describe("Student internal API", () => {
       expect(JSON.stringify(body)).not.toContain("Mawar");
     });
 
+    it("gives the phone of each parent only to a token that also has the students scope", async () => {
+      const student = (await active("guardians_p@millennia21.id", "9500610")).student!;
+      const father = await ParentGuardianTest.create({ studentId: student.id, type: ParentType.FATHER, fullName: "Rano Ayah", email: "rano@example.com", phone: " 0813 1111 ", isPrimary: true });
+      const mother = await ParentGuardianTest.create({ studentId: student.id, type: ParentType.MOTHER, fullName: "Ayu Ibu", email: "ayu@example.com" });
+      await prismaClient.parentGuardian.update({ where: { id: mother.id }, data: { legacy_phone: "0812-legacy" } });
+      const bare = await ParentGuardianTest.create({ studentId: student.id, type: ParentType.GUARDIAN, fullName: "Wali", email: "wali@example.com" });
+
+      const narrow = await ApiClientTest.createWithToken({ scopeNames: [GUARDIANS_SCOPE] });
+      expect(JSON.stringify(await (await get(narrow.token)).json())).not.toContain("0813");
+
+      const wide = await ApiClientTest.createWithToken({ scopeNames: [GUARDIANS_SCOPE, "students:read"] });
+      const body = await (await get(wide.token)).json();
+      const phoneOf = (id: string) => body.data.find((row: { id: string }) => row.id === id).phone;
+      expect(phoneOf(father.id)).toBe("0813 1111");
+      expect(phoneOf(mother.id)).toBe("0812-legacy");
+      expect(phoneOf(bare.id)).toBeNull();
+    });
+
     it("leaves out a guardian without an email, one that was deleted, and the guardians of a student who is not active", async () => {
       const { token } = await ApiClientTest.createWithToken({ scopeNames: [GUARDIANS_SCOPE] });
       const student = (await active("guardians_b@millennia21.id", "9500602")).student!;
