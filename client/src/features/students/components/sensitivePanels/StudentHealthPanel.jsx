@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { EyeOff, HeartPulse, Pencil, Plus } from 'lucide-react'
+import { EyeOff, HeartPulse, Pencil } from 'lucide-react'
 import { useState } from 'react'
+import { ActionsMenu, ActionsMenuItem } from '../../../../components/ui/ActionsMenu.jsx'
 import { Button } from '../../../../components/ui/Button.jsx'
 import { useConfirm } from '../../../../components/ui/useConfirm.js'
 import { CrudDialog } from '../../../../components/ui/CrudDialog.jsx'
@@ -119,12 +120,20 @@ export function StudentHealthPanel({ studentId, canWrite, canViewSensitive }) {
           >
             <EyeOff size={15} />
           </Button>
-          {canWrite ? <Button type="button" variant="secondary" onClick={() => setRecordDialog(true)} size="icon" aria-label={recordQuery.data ? 'Edit Health Information' : 'Create Health Information'} title={recordQuery.data ? 'Edit Health Information' : 'Create Health Information'}>
-            {recordQuery.data ? <Pencil size={15} /> : <Plus size={15} />}
-          </Button> : null}
-          {canWrite ? <Button type="button" onClick={() => setNoteDialog({ mode: 'create' })} size="icon" aria-label="Add Health Note" title="Add Health Note">
-            <Plus size={15} />
-          </Button> : null}
+          {canWrite ? (
+            <ActionsMenu label="Health Information actions">
+              {(closeMenu) => (
+                <>
+                  <ActionsMenuItem onClick={() => { closeMenu(); setRecordDialog(true) }}>
+                    {recordQuery.data ? 'Edit Health Information' : 'Create Health Information'}
+                  </ActionsMenuItem>
+                  <ActionsMenuItem onClick={() => { closeMenu(); setNoteDialog({ mode: 'create' }) }}>
+                    Add Health Note
+                  </ActionsMenuItem>
+                </>
+              )}
+            </ActionsMenu>
+          ) : null}
         </>
       }
     >

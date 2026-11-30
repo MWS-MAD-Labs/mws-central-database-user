@@ -22,6 +22,7 @@ describe('StudentHealthPanel mutations', () => {
     const { user } = renderPanel(<StudentHealthPanel studentId="student-1" canWrite canViewSensitive />)
     expect(await screen.findByText('No health notes yet.')).toBeVisible()
 
+    await user.click(screen.getByRole('button', { name: 'Health Information actions' }))
     await user.click(screen.getByRole('button', { name: 'Add Health Note' }))
     const dialog = screen.getByRole('dialog', { name: 'New Health Note' })
     expect(within(dialog).queryByText('Category')).not.toBeInTheDocument()
@@ -33,6 +34,7 @@ describe('StudentHealthPanel mutations', () => {
       JSON.parse(options.body).category === 'HEALTH_INFO',
     )).toBe(true))
 
+    await user.click(screen.getByRole('button', { name: 'Health Information actions' }))
     await user.click(screen.getByRole('button', { name: 'Create Health Information' }))
     const bloodTypeDialog = screen.getByRole('dialog', { name: 'Create Health Information' })
     await user.click(within(bloodTypeDialog).getByRole('button', { name: 'Select Blood Type' }))
@@ -55,6 +57,7 @@ describe('StudentHealthPanel mutations', () => {
     expect(await screen.findByText('57 kg')).toBeVisible()
     expect(screen.getAllByText('Not measured')).toHaveLength(1)
 
+    await user.click(screen.getByRole('button', { name: 'Health Information actions' }))
     await user.click(screen.getByRole('button', { name: 'Edit Health Information' }))
     const dialog = screen.getByRole('dialog', { name: 'Edit Health Information' })
     const height = within(dialog).getByPlaceholderText('e.g. 153.5')
@@ -100,11 +103,28 @@ describe('StudentHealthPanel mutations', () => {
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Restore' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'More Actions' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Edit Health Information' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Health Information actions' })).toBeVisible()
   })
 })
 
 describe('StudentPcActivitiesPanel', () => {
+  it('has no actions menu for one who cannot write, and one menu for the two actions of one who can', async () => {
+    sessionStorage.setItem('pii-reveal:student-health:student-1', String(Date.now()))
+    globalThis.fetch = createFetchRouter([
+      { path: '/api/admin/students/student-1/health-record', response: jsonResponse({ data: null }) },
+      { path: '/api/admin/students/student-1/health-notes?category=HEALTH_INFO', response: jsonResponse({ data: [] }) },
+    ])
+    const reader = renderPanel(<StudentHealthPanel studentId="student-1" canViewSensitive />)
+    expect(await screen.findByText('No health notes yet.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Health Information actions' })).not.toBeInTheDocument()
+    reader.unmount()
+
+    const writer = renderPanel(<StudentHealthPanel studentId="student-1" canWrite canViewSensitive />)
+    await writer.user.click(await screen.findByRole('button', { name: 'Health Information actions' }))
+    expect(screen.getByRole('button', { name: 'Create Health Information' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Add Health Note' })).toBeVisible()
+  })
+
   it('is read-only: shows room, mentors, year, and expiry, with no write controls', async () => {
     const activity = {
       id: 'pc-1', day: 'MONDAY', activity_id: 'activity-1', activity: 'Reading Club',
