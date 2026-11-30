@@ -170,6 +170,8 @@ enum SpecialNeedType {
 enum HealthNoteCategory {
   HEALTH_INFO
   SPECIAL_NEEDS
+  // What is said of the diet of the student; the Mid Semester report of a class carries it with the health info.
+  DIETARY_HABITS
 }
 
 enum HealthNoteStatus {

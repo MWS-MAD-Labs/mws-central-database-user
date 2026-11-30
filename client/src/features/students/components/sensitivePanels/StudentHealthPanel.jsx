@@ -49,14 +49,9 @@ export function StudentHealthPanel({ studentId, canWrite, canViewSensitive }) {
     queryFn: () => studentSensitiveApi.getHealthRecord(studentId),
     enabled: Boolean(studentId) && canViewSensitive && revealed,
   })
-  const notesQuery = useQuery({
-    queryKey: ['students', studentId, 'health-notes', 'HEALTH_INFO'],
-    queryFn: () =>
-      studentSensitiveApi.listHealthNotes(studentId, {
-        category: 'HEALTH_INFO',
-      }),
-    enabled: Boolean(studentId) && canViewSensitive && revealed,
-  })
+  // The notes of each kind, listed apart: what is said of the health, and what is said of the diet.
+  const notesQuery = useNotes(studentId, 'HEALTH_INFO', canViewSensitive && revealed)
+  const dietQuery = useNotes(studentId, 'DIETARY_HABITS', canViewSensitive && revealed)
 
   const createNoteMutation = useMutation({
     meta: { successMessage: "Health note added." },
@@ -109,7 +104,7 @@ export function StudentHealthPanel({ studentId, canWrite, canViewSensitive }) {
     <PanelFrame
       title="Health Information"
       icon={HeartPulse}
-      isFetching={recordQuery.isFetching || notesQuery.isFetching}
+      isFetching={recordQuery.isFetching || notesQuery.isFetching || dietQuery.isFetching}
       action={
         <>
           <Button type="button" variant="ghost" onClick={() => {
@@ -125,10 +120,13 @@ export function StudentHealthPanel({ studentId, canWrite, canViewSensitive }) {
               {(closeMenu) => (
                 <>
                   <ActionsMenuItem onClick={() => { closeMenu(); setRecordDialog(true) }}>
-                    {recordQuery.data ? 'Edit Health Information' : 'Create Health Information'}
+                    {recordQuery.data ? 'Edit Health Info' : 'Create Health Info'}
                   </ActionsMenuItem>
-                  <ActionsMenuItem onClick={() => { closeMenu(); setNoteDialog({ mode: 'create' }) }}>
-                    Add Health Note
+                  <ActionsMenuItem onClick={() => { closeMenu(); setNoteDialog({ mode: 'create', category: 'HEALTH_INFO' }) }}>
+                    Add Health Info Note
+                  </ActionsMenuItem>
+                  <ActionsMenuItem onClick={() => { closeMenu(); setNoteDialog({ mode: 'create', category: 'DIETARY_HABITS' }) }}>
+                    Add Dietary Note
                   </ActionsMenuItem>
                 </>
               )}
@@ -148,32 +146,8 @@ export function StudentHealthPanel({ studentId, canWrite, canViewSensitive }) {
         <SummaryCard label="Weight" value={recordQuery.data?.weight_kg != null ? `${recordQuery.data.weight_kg} kg` : 'Not measured'} />
       </div>
 
-      {(notesQuery.data || []).length === 0 ? (
-        <PanelMessage>No health notes yet.</PanelMessage>
-      ) : (
-        <div className="space-y-3">
-          {(notesQuery.data || []).map((note) => (
-            <article key={note.id} className="min-w-0 rounded-2xl border border-(--mws-line) bg-white p-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge tone={statusTone(note.status)}>{formatStatus(note.status)}</StatusBadge>
-                  </div>
-                  <p className="mt-2 text-sm leading-6 text-(--mws-charcoal)">
-                    {note.description}
-                  </p>
-                  <p className="mt-1 text-xs text-(--mws-muted)">
-                    Noted {formatDate(note.noted_date)} / Resolved {formatDate(note.resolved_date)}
-                  </p>
-                </div>
-                {canWrite ? <Button type="button" variant="ghost" size="icon" aria-label="Edit" title="Edit" onClick={() => setNoteDialog({ mode: 'edit', record: note })}>
-                  <Pencil size={15} />
-                </Button> : null}
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
+      <NoteList title="Health Info" notes={notesQuery.data || []} empty="No health notes yet." canWrite={canWrite} onEdit={(note) => setNoteDialog({ mode: 'edit', record: note })} />
+      <NoteList title="Dietary Habits" notes={dietQuery.data || []} empty="No dietary notes yet." canWrite={canWrite} onEdit={(note) => setNoteDialog({ mode: 'edit', record: note })} />
 
       {canWrite && noteDialog ? (
           <HealthNoteDialog
@@ -202,6 +176,46 @@ export function StudentHealthPanel({ studentId, canWrite, canViewSensitive }) {
   )
 }
 
+function useNotes(studentId, category, enabled) {
+  return useQuery({
+    queryKey: ['students', studentId, 'health-notes', category],
+    queryFn: () => studentSensitiveApi.listHealthNotes(studentId, { category }),
+    enabled: Boolean(studentId) && enabled,
+  })
+}
+
+function NoteList({ title, notes, empty, canWrite, onEdit }) {
+  return (
+    <section className="mt-4 space-y-3" aria-label={title}>
+      <h3 className="font-display text-sm font-bold text-(--mws-charcoal)">{title}</h3>
+      {notes.length === 0 ? (
+        <PanelMessage>{empty}</PanelMessage>
+      ) : (
+        notes.map((note) => (
+          <article key={note.id} className="min-w-0 rounded-2xl border border-(--mws-line) bg-white p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge tone={statusTone(note.status)}>{formatStatus(note.status)}</StatusBadge>
+                </div>
+                <p className="mt-2 text-sm leading-6 text-(--mws-charcoal)">{note.description}</p>
+                <p className="mt-1 text-xs text-(--mws-muted)">
+                  Noted {formatDate(note.noted_date)} / Resolved {formatDate(note.resolved_date)}
+                </p>
+              </div>
+              {canWrite ? (
+                <Button type="button" variant="ghost" size="icon" aria-label="Edit" title="Edit" onClick={() => onEdit(note)}>
+                  <Pencil size={15} />
+                </Button>
+              ) : null}
+            </div>
+          </article>
+        ))
+      )}
+    </section>
+  )
+}
+
 function HealthNoteDialog({ dialog, isSubmitting, onClose, onSubmit }) {
   const [values, setValues] = useState(() => ({
     description: dialog.record?.description || '',
@@ -220,7 +234,7 @@ function HealthNoteDialog({ dialog, isSubmitting, onClose, onSubmit }) {
     setHasAttemptedSubmit(true)
     if (!values.description.trim()) return
     onSubmit(cleanPayload({
-      category: dialog.mode === 'create' ? 'HEALTH_INFO' : undefined,
+      category: dialog.mode === 'create' ? (dialog.category ?? 'HEALTH_INFO') : undefined,
       description: trimmedOrUndefined(values.description),
       status: values.status,
       noted_date: isoFromDateInput(values.noted_date),

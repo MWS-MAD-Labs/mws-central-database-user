@@ -15,6 +15,7 @@ describe('student sensitive panels', () => {
     const fetchMock = createFetchRouter([
       { path: '/api/admin/students/student-1/health-record', response: jsonResponse({ data: { blood_type: 'A', needs_assistance: false } }) },
       { path: '/api/admin/students/student-1/health-notes?category=HEALTH_INFO', response: jsonResponse({ data: [] }) },
+      { path: '/api/admin/students/student-1/health-notes?category=DIETARY_HABITS', response: jsonResponse({ data: [] }) },
     ])
     globalThis.fetch = fetchMock
     const { user } = renderPanel(
@@ -29,8 +30,10 @@ describe('student sensitive panels', () => {
     await user.click(screen.getByRole('button', { name: 'View' }))
 
     expect(await screen.findByText('No health notes yet.')).toBeVisible()
+    expect(screen.getByText('No dietary notes yet.')).toBeVisible()
     expect(screen.getByText('A')).toBeVisible()
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    // The record, the health info notes and the dietary notes.
+    expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(sessionStorage.getItem('pii-reveal:student-health:student-1')).not.toBeNull()
     await waitFor(() => expect(screen.queryByText('Syncing')).not.toBeInTheDocument())
   })
