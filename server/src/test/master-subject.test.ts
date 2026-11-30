@@ -46,6 +46,28 @@ describe("subjects", () => {
     expect((await again.json()).errors).toContain("very similar");
   });
 
+  it("has a pillar of the philosophy of the school, chosen when it is made and changed or taken away later", async () => {
+    const { accessToken } = await AdminUserTest.createSuperAdmin();
+
+    const created = await TestRequest.post(PATH, { name: "TEST_Cooking", pillar: "PRACTICAL_SKILLS" }, accessToken);
+    const body = await created.json();
+    expect(created.status).toBe(200);
+    expect(body.data).toMatchObject({ name: "TEST_Cooking", pillar: "PRACTICAL_SKILLS" });
+
+    const moved = await TestRequest.patch(`${PATH}/${body.data.id}`, { pillar: "PASSION" }, accessToken);
+    expect((await moved.json()).data).toMatchObject({ name: "TEST_Cooking", pillar: "PASSION" });
+    const cleared = await TestRequest.patch(`${PATH}/${body.data.id}`, { pillar: null }, accessToken);
+    expect((await cleared.json()).data.pillar).toBeNull();
+    // A change of the name alone leaves the pillar as it is.
+    await TestRequest.patch(`${PATH}/${body.data.id}`, { pillar: "INTELLECT" }, accessToken);
+    const renamed = await TestRequest.patch(`${PATH}/${body.data.id}`, { name: "TEST_Cookery" }, accessToken);
+    expect((await renamed.json()).data).toMatchObject({ name: "TEST_Cookery", pillar: "INTELLECT" });
+
+    expect((await TestRequest.post(PATH, { name: "TEST_Bad", pillar: "HEALTH" }, accessToken)).status).toBe(400);
+    const audit = await prismaClient.auditLog.findFirstOrThrow({ where: { entity_id: body.data.id, action: "CREATE_MASTER_DATA" } });
+    expect(audit.new_values).toMatchObject({ pillar: "PRACTICAL_SKILLS" });
+  });
+
   it("is managed only by a super admin, and read by any admin", async () => {
     const viewer = await AdminUserTest.createViewer();
     expect((await TestRequest.post(PATH, { name: "TEST_Blocked" }, viewer.accessToken)).status).toBe(403);

@@ -363,6 +363,21 @@ describe("Class Teacher Assignment API (internal)", () => {
       expect(row).toMatchObject({ subject_id: subject.id, subject_name: "TEST_Music" });
     });
 
+    it("sends the pillar of the subject, and null while the subject is not under one", async () => {
+      const { masterData, person, accessToken } = await subjectTeacherSetup();
+      const first = await createClass(masterData.unit.id);
+      const second = await createClass(masterData.unit.id);
+      const placed = await prismaClient.masterSubject.create({ data: { key: "test-dance", name: "TEST_Dance", pillar: "PASSION" } });
+      const loose = await prismaClient.masterSubject.create({ data: { key: "test-loose", name: "TEST_Loose" } });
+      const assign = (classId: string, subject_id: string) => TestRequest.post(`/api/admin/classes/${classId}/teachers`, { employee_id: person.employee!.id, role: ClassTeacherRole.SUBJECT_TEACHER, subject_id }, accessToken);
+      expect((await assign(first.id, placed.id)).status).toBe(200);
+      expect((await assign(second.id, loose.id)).status).toBe(200);
+
+      const rows = await syncRows([first.id, second.id]);
+
+      expect(rows.map((row) => [row.subject_name, (row as unknown as { subject_pillar: string | null }).subject_pillar]).sort()).toEqual([["TEST_Dance", "PASSION"], ["TEST_Loose", null]]);
+    });
+
     it("sends the name with no id for an assignment written before subjects were rows", async () => {
       const masterData = await MasterDataTest.create();
       const klass = await createClass(masterData.unit.id);

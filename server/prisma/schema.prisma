@@ -1601,10 +1601,24 @@ enum ClassTeacherRole {
 
 // A subject taught in classes. Class teacher assignments point at a row, so renaming it renames it everywhere and the apps that sync
 // assignments (Learnspace) keep the same subject. The key is made from the name when it is created and never changes.
+// The pillar of the philosophy of the school that a subject belongs to, for the Mid Semester report of a class. Health is its own part of the report.
+enum ReportPillar {
+  ARTISTIC_ABILITY
+  PRACTICAL_SKILLS
+  PASSION
+  INTELLECT
+  NATURALISTIC_ABILITY
+  EXCELLENCE
+  SOCIAL_RESPONSIBILITY
+  SPIRITUAL_WELL_BEING
+}
+
 model MasterSubject {
   id          String                   @id @default(cuid())
   key         String                   @unique
   name        String                   @unique
+  // Empty until the subject is placed under a pillar; it is not in the Mid Semester report before that.
+  pillar      ReportPillar?
   assignments ClassTeacherAssignment[]
   created_at  DateTime                 @default(now())
   updated_at  DateTime                 @updatedAt

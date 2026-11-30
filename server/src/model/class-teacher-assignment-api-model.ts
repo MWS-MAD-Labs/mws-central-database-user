@@ -1,4 +1,4 @@
-import type { ClassTeacherRole } from "../generated/prisma/client";
+import type { ClassTeacherRole, ReportPillar } from "../generated/prisma/client";
 
 export type ClassTeacherAssignmentListRequest = {
   page: number;
@@ -10,6 +10,7 @@ export type ClassTeacherAssignmentWithRelations = {
   role: ClassTeacherRole;
   subject: string | null;
   subject_id: string | null;
+  master_subject: { pillar: ReportPillar | null } | null;
   class: {
     id: string;
     name: string;
@@ -68,6 +69,8 @@ export type ClassTeacherAssignmentResponse = {
   subject: string | null;
   subject_id: string | null;
   subject_name: string | null;
+  // The pillar of the philosophy of the school the subject is under, or null when it is not placed.
+  subject_pillar: ReportPillar | null;
   workforce_member: ClassTeacherWorkforceMemberResponse;
   // Compatibility fields for existing employee-only consumers.
   employee_id: string | null;
@@ -120,6 +123,7 @@ export function toClassTeacherAssignmentResponse(
     subject: assignment.subject,
     subject_id: assignment.subject_id,
     subject_name: assignment.subject,
+    subject_pillar: assignment.master_subject?.pillar ?? null,
     workforce_member: workforceMember,
     employee_id: assignment.employee?.id ?? null,
     employee_email: assignment.employee?.person.email ?? null,
