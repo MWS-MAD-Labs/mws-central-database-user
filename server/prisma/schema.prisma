@@ -1375,6 +1375,9 @@ model HealthRecord {
   student          Student    @relation(fields: [student_id], references: [id])
   blood_type       BloodType?
   needs_assistance Boolean    @default(false)
+  // The last measure, for the reports of the school; empty until it is taken.
+  height_cm        Decimal?   @db.Decimal(4, 1)
+  weight_kg        Decimal?   @db.Decimal(4, 1)
   created_at       DateTime   @default(now())
   updated_at       DateTime   @updatedAt
   deleted_at       DateTime?

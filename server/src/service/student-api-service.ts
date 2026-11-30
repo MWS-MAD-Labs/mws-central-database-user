@@ -9,6 +9,7 @@ import {
   ParentType,
   PersonType,
   StudentStatus,
+  VaccineType,
   type Prisma,
 } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -436,12 +437,16 @@ export class StudentApiService {
       throw new ResponseError(404, "Student not found");
     }
 
-    const [healthRecord, healthNotes] = await Promise.all([
+    const [healthRecord, healthNotes, vaccineRecords] = await Promise.all([
       prismaClient.healthRecord.findFirst({
         where: { student_id: studentId, deleted_at: null },
       }),
       prismaClient.healthNote.findMany({
         where: { student_id: studentId, deleted_at: null },
+      }),
+      prismaClient.vaccineRecord.findMany({
+        where: { student_id: studentId, deleted_at: null },
+        select: { vaccine_type: true, received: true },
       }),
     ]);
 
@@ -463,6 +468,9 @@ export class StudentApiService {
     return {
       blood_type: healthRecord?.blood_type ?? null,
       needs_assistance: healthRecord?.needs_assistance ?? false,
+      height_cm: healthRecord?.height_cm == null ? null : Number(healthRecord.height_cm),
+      weight_kg: healthRecord?.weight_kg == null ? null : Number(healthRecord.weight_kg),
+      vaccines: Object.values(VaccineType).map((vaccine_type) => ({ vaccine_type, received: vaccineRecords.some((record) => record.vaccine_type === vaccine_type && record.received) })),
       notes: healthNotes.map((note) => ({
         category: note.category,
         description: note.description,

@@ -64,6 +64,24 @@ describe("Health Record", () => {
       expect(auditLog.entity_type).toBe("HealthRecord");
     });
 
+    it("should keep the height and the weight with one decimal, take them away with null, and refuse what a student cannot measure", async () => {
+      const { accessToken } = await AdminUserTest.createSuperAdmin();
+      const path = `/api/admin/students/${studentId}/health-record`;
+
+      const created = await TestRequest.post(path, { height_cm: 153.5, weight_kg: 57 }, accessToken);
+      expect(created.status).toBe(200);
+      expect((await created.json()).data).toMatchObject({ height_cm: 153.5, weight_kg: 57 });
+
+      const taken = await TestRequest.patch(path, { weight_kg: null }, accessToken);
+      expect((await taken.json()).data).toMatchObject({ height_cm: 153.5, weight_kg: null });
+
+      for (const body of [{ height_cm: 10 }, { height_cm: 300 }, { weight_kg: 1 }, { weight_kg: 57.55 }, { height_cm: "tall" }]) {
+        expect((await TestRequest.patch(path, body, accessToken)).status).toBe(400);
+      }
+      const audit = await prismaClient.auditLog.findFirstOrThrow({ where: { action: AuditAction.CREATE_HEALTH_RECORD }, orderBy: { created_at: "desc" } });
+      expect(audit.new_values).toMatchObject({ height_cm: 153.5, weight_kg: 57 });
+    });
+
     it("should roll back health record creation entirely if the audit log write fails", async () => {
       const { accessToken } = await AdminUserTest.createSuperAdmin();
 

@@ -1,6 +1,7 @@
 import type {
   AcademicYear,
   BloodType,
+  VaccineType,
   Class,
   ClassTeacherAssignment,
   ClassTeacherRole,
@@ -212,6 +213,11 @@ export function toStudentAcademicHistoryEntry(
 export type StudentHealthResponse = {
   blood_type: BloodType | null;
   needs_assistance: boolean;
+  // The last measure, or null before it is taken.
+  height_cm: number | null;
+  weight_kg: number | null;
+  // Every vaccine the school asks for, with whether the student has had it.
+  vaccines: Array<{ vaccine_type: VaccineType; received: boolean }>;
   notes: Array<{
     category: string;
     description: string;
