@@ -109,6 +109,29 @@ describe('ClassDetailPage', () => {
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))
   })
 
+  it('keeps View student in the Actions menu of a student whose enrollment is closed', async () => {
+    const transferred = enrollmentFixture({
+      id: 'enrollment-2',
+      enrollment_status: 'TRANSFERRED',
+      end_date: '2026-12-05T00:00:00.000Z',
+      student: { ...enrollmentFixture().student, id: 'student-2', full_name: 'Tia Transfer', status: 'TRANSFERRED' },
+    })
+    globalThis.fetch = createFetchRouter([
+      ...classDetailRoutes({ enrollments: [transferred] }),
+      { path: /active-student-ids/, response: jsonResponse({ data: [] }) },
+    ])
+    const { user, queryClient } = renderClassDetail()
+    await screen.findByText('Tia Transfer')
+
+    await user.click(screen.getByRole('button', { name: 'Actions for Tia Transfer' }))
+    expect(await screen.findByRole('button', { name: 'View student' })).toBeVisible()
+    // Nothing that changes a closed enrollment is offered.
+    for (const name of ['Edit date', 'Promote', 'Move', 'Close']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  })
+
   it('hides mutations for viewers and renders empty related sections', async () => {
     globalThis.fetch = createFetchRouter([
       ...classDetailRoutes({ assignments: [] }).filter((route) => !String(route.path).includes('enrollments')),

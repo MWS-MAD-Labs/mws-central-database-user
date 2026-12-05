@@ -9,7 +9,9 @@ const studentPiiScope = (studentId) => `student-pii:${studentId}`
 
 // Birth details and parent contacts stay hidden until an admin asks to see
 // them; the request is logged once per student per viewing session.
-export function useStudentPiiReveal(studentId, studentName) {
+// `enabled` holds back the automatic reveal of a remembered session until the student itself has loaded, so an
+// archived student does not fire a call that is refused.
+export function useStudentPiiReveal(studentId, studentName, { enabled = true } = {}) {
   const confirm = useConfirm()
   const [revealed, setRevealed] = useState(
     () => Boolean(studentId) && hasRecentReveal(studentPiiScope(studentId)),
@@ -31,8 +33,8 @@ export function useStudentPiiReveal(studentId, studentName) {
   // earlier visit fetches them again (the server dedupes the audit entry).
   const { mutate } = mutation
   useEffect(() => {
-    if (revealed && !data && studentId) mutate()
-  }, [revealed, data, studentId, mutate])
+    if (revealed && !data && studentId && enabled) mutate()
+  }, [revealed, data, studentId, enabled, mutate])
 
   async function reveal() {
     const confirmed = await confirm({

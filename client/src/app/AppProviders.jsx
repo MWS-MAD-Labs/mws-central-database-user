@@ -14,7 +14,11 @@ import 'dayjs/locale/id'
 
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
-    onError: (error) => showErrorToast(error),
+    // An archived answer (410) from a query that shows it itself is not a toast.
+    onError: (error, query) => {
+      if (error?.status === 410 && query.meta?.handlesArchived) return
+      showErrorToast(error)
+    },
   }),
   mutationCache: createMutationCache(),
   defaultOptions: {
