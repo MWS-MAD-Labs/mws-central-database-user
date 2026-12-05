@@ -1,5 +1,5 @@
 import { SensitiveHiddenNote, SensitiveToggle } from "../../../components/ui/SensitiveToggle.jsx"
-import { ArrowLeft, Edit, Mail, Phone, Trash2, UserRound } from 'lucide-react'
+import { ArrowLeft, Edit, Mail, Phone, RotateCcw, Trash2, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -93,10 +93,11 @@ export function InternDetailPage() {
   const { mutate: fetchPii } = revealMutation
   const hasRequestedPiiRef = useRef(false)
   useEffect(() => {
-    if (!revealRequested || pii || hasRequestedPiiRef.current) return
+    // Wait for the intern itself: an archived one is refused and must not fire a call.
+    if (!revealRequested || !internQuery.isSuccess || pii || hasRequestedPiiRef.current) return
     hasRequestedPiiRef.current = true
     fetchPii()
-  }, [revealRequested, pii, fetchPii])
+  }, [revealRequested, internQuery.isSuccess, pii, fetchPii])
 
   async function handleRevealSensitiveFields() {
     const confirmed = await confirm({
@@ -205,7 +206,19 @@ export function InternDetailPage() {
             <Button asChild variant="secondary" size="icon" aria-label="Back" title="Back">
               <Link to="/interns"><ArrowLeft size={16} /></Link>
             </Button>
-            {isArchived ? null : <>
+            {isArchived ? (
+              canDelete ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={restoreMutation.isPending}
+                  onClick={handleRestore}
+                  size="icon" aria-label="Restore" title="Restore"
+                >
+                  <RotateCcw size={16} />
+                </Button>
+              ) : null
+            ) : <>
             {canWrite && !editBlockedText ? (
               <Button asChild variant="secondary" size="icon" aria-label="Edit" title="Edit">
                 <Link to={`/interns/${internId}/edit`}><Edit size={16} /></Link>

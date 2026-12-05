@@ -8,6 +8,7 @@ import {
   FileSignature,
   HeartPulse,
   RefreshCw,
+  RotateCcw,
   Trash2,
   UserCheck,
   UserRound,
@@ -213,7 +214,9 @@ export function StudentDetailPage() {
   });
 
   const student = studentQuery.data;
-  const pii = useStudentPiiReveal(studentId, student?.identity?.full_name);
+  const pii = useStudentPiiReveal(studentId, student?.identity?.full_name, {
+    enabled: studentQuery.isSuccess,
+  });
   const birthDateWarning = pii.data?.birth_date
     ? getBirthDateWarning(pii.data.birth_date)
     : null;
@@ -328,7 +331,19 @@ export function StudentDetailPage() {
             <Button asChild variant="secondary" size="icon" aria-label="Back" title="Back">
               <Link to="/students"><ArrowLeft size={16} /></Link>
             </Button>
-            {isArchived ? null : <>
+            {isArchived ? (
+              canDelete ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={restoreMutation.isPending}
+                  onClick={handleRestore}
+                  size="icon" aria-label="Restore" title="Restore"
+                >
+                  <RotateCcw size={16} />
+                </Button>
+              ) : null
+            ) : <>
             {canWrite && !editBlockedText ? (
               <Button asChild variant="secondary" size="icon" aria-label="Edit" title="Edit">
                 <Link to={`/students/${studentId}/edit`}><Edit size={16} /></Link>

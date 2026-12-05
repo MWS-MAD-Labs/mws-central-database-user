@@ -131,8 +131,11 @@ describe('EmployeeDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Edit/ })).not.toBeInTheDocument()
     expect(screen.queryByText('Employee is archived')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Extend contract' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /Restore/ }))
+    // Restore sits in the corner of the header, where Archive was, and again on the screen itself.
+    expect(screen.getAllByRole('button', { name: /Restore/ })).toHaveLength(2)
+    await user.click(screen.getAllByRole('button', { name: /Restore/ })[0])
     const dialog = await screen.findByRole('dialog', { name: 'Restore employee' })
     await user.click(within(dialog).getByRole('button', { name: 'Restore' }))
 

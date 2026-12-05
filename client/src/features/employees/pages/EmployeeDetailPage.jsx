@@ -1,7 +1,7 @@
 import { SensitiveHiddenNote, SensitiveToggle } from "../../../components/ui/SensitiveToggle.jsx"
 import { describeChildren } from '../utils/childrenRules.js'
 import { ListPopover } from '../../../components/ui/ListPopover.jsx'
-import { ArrowLeft, Camera, CalendarClock, Edit, Mail, Phone, Trash2, UserRound, X } from 'lucide-react'
+import { ArrowLeft, Camera, CalendarClock, Edit, Mail, Phone, RotateCcw, Trash2, UserRound, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -283,7 +283,19 @@ export function EmployeeDetailPage() {
             <Button asChild variant="secondary" size="icon" aria-label="Back" title="Back">
               <Link to="/employees"><ArrowLeft size={16} /></Link>
             </Button>
-            {isArchived ? null : <>
+            {isArchived ? (
+              canDelete ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={restoreMutation.isPending}
+                  onClick={handleRestore}
+                  size="icon" aria-label="Restore" title="Restore"
+                >
+                  <RotateCcw size={16} />
+                </Button>
+              ) : null
+            ) : <>
             {canWrite && !editBlockedText ? (
               <Button asChild variant="secondary" size="icon" aria-label="Edit" title="Edit">
                 <Link to={`/employees/${employeeId}/edit`}><Edit size={16} /></Link>
