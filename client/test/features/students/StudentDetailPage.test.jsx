@@ -161,6 +161,57 @@ describe('StudentDetailPage', () => {
     expect(screen.queryByRole('tab', { name: 'Special Education' })).not.toBeInTheDocument()
   })
 
+  it('shows an Archived screen with Restore for an archived student, and opens the record after restoring', async () => {
+    let archived = true
+    const routes = [
+      {
+        path: '/api/admin/students/student-1',
+        response: () => archived
+          ? jsonResponse({ errors: 'Student is archived' }, 410)
+          : jsonResponse({ data: studentFixture() }),
+      },
+      {
+        path: '/api/admin/students/restore/student-1',
+        method: 'PATCH',
+        response: () => {
+          archived = false
+          return jsonResponse({ data: { id: 'student-1' } })
+        },
+      },
+      ...detailRoutes().slice(1),
+    ]
+    const { user, fetchMock } = renderDetail({ routes })
+
+    expect(await screen.findByText('This student is archived.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Student is archived')).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/enrollments'))).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: /Restore/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Restore student' })
+    await user.click(within(dialog).getByRole('button', { name: 'Restore' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ari Student' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Archive' })).toBeVisible()
+    await act(async () => { await Promise.resolve() })
+  })
+
+  it('does not offer Restore to a role that cannot restore', async () => {
+    const routes = [
+      {
+        path: '/api/admin/students/student-1',
+        response: () => jsonResponse({ errors: 'Student is archived' }, 410),
+      },
+      ...detailRoutes().slice(1),
+    ]
+    renderDetail({ user: elementaryDatabaseAdmin, routes })
+
+    expect(await screen.findByText('This student is archived.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Restore/ })).not.toBeInTheDocument()
+  })
+
   it('confirms and submits deactivation', async () => {
     const { user, fetchMock } = renderDetail()
     await screen.findByRole('heading', { level: 1, name: 'Ari Student' })

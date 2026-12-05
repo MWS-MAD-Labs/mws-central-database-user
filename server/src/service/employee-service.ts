@@ -1,5 +1,6 @@
 import { GoogleSyncStatus } from "../generated/prisma/client";
 import { ResponseError } from "../error/response-error";
+import { notFoundOrArchived } from "../utils/archived-record";
 import {
   AdminRole,
   AuditAction,
@@ -1930,7 +1931,11 @@ export class EmployeeService {
     });
 
     if (!person || !person.employee) {
-      throw new ResponseError(404, "Employee not found");
+      throw await notFoundOrArchived(admin, "Employee", async () =>
+        (await prismaClient.employee.count({
+          where: { id: request.id, deleted_at: { not: null } },
+        })) > 0,
+      );
     }
 
     // Self-access uses the stable promoted Person link.

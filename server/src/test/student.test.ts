@@ -1546,6 +1546,49 @@ describe("GET /api/admin/students/:id", () => {
     }
   });
 
+  it("tells SUPER_ADMIN an archived student is archived, and everyone else it is not found", async () => {
+    const { accessToken } = await AdminUserTest.createSuperAdmin();
+    const { accessToken: dbAdminToken } =
+      await AdminUserTest.createDatabaseAdmin();
+    const student = await StudentTest.create({
+      email: "test_stu_archived_get@millennia21.id",
+      nis: "9000017",
+    });
+    const studentId = student.student!.id;
+    await prismaClient.student.update({
+      where: { id: studentId },
+      data: { deleted_at: new Date() },
+    });
+
+    const asSuperAdmin = await TestRequest.get(
+      `/api/admin/students/${studentId}`,
+      accessToken,
+    );
+    expect(asSuperAdmin.status).toBe(410);
+    expect((await asSuperAdmin.json()).errors).toBe("Student is archived");
+    expect(
+      (await TestRequest.get(`/api/admin/students/${studentId}`, dbAdminToken))
+        .status,
+    ).toBe(404);
+    expect(
+      (
+        await TestRequest.get(
+          `/api/admin/students/${crypto.randomUUID()}`,
+          accessToken,
+        )
+      ).status,
+    ).toBe(404);
+
+    await prismaClient.student.update({
+      where: { id: studentId },
+      data: { deleted_at: null },
+    });
+    expect(
+      (await TestRequest.get(`/api/admin/students/${studentId}`, accessToken))
+        .status,
+    ).toBe(200);
+  });
+
   it("should return full detail (with sensitive fields) for SUPER_ADMIN", async () => {
     const { accessToken } = await AdminUserTest.createSuperAdmin();
     const student = await StudentTest.create({

@@ -9,6 +9,7 @@ import { Tabs } from '../../../components/ui/Tabs.jsx'
 import { useConfirm } from '../../../components/ui/useConfirm.js'
 import { FlagBadgeList } from '../../../components/ui/FlagBadgeList.jsx'
 import { PanelMessage } from '../../../components/ui/PanelMessage.jsx'
+import { ArchivedRecordNotice } from '../../../components/ui/ArchivedRecordNotice.jsx'
 import { StatusBadge } from '../../../components/ui/StatusBadge.jsx'
 import { useAuth } from '../../auth/hooks/useAuth.js'
 import { canWriteInUnit, editBlockedReason } from '../../../lib/capabilities.js'
@@ -43,7 +44,10 @@ export function InternDetailPage() {
     queryKey: ['interns', internId],
     queryFn: () => internsApi.get(internId),
     enabled: Boolean(internId),
+    meta: { handlesArchived: true },
   })
+  // The server answers 410 to Super Admin for an intern that was archived.
+  const isArchived = internQuery.error?.status === 410
 
   const deleteMutation = useMutation({
     mutationFn: () => internsApi.remove(internId),
@@ -59,6 +63,14 @@ export function InternDetailPage() {
           typeof query.queryKey[1] === 'object' && query.queryKey[1] !== null,
       })
       navigate('/interns?is_deleted=true', { replace: true })
+    },
+  })
+
+  const restoreMutation = useMutation({
+    meta: { successMessage: 'Intern restored.' },
+    mutationFn: () => internsApi.restore(internId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['interns'] })
     },
   })
 
@@ -131,6 +143,17 @@ export function InternDetailPage() {
     user?.role === 'SUPER_ADMIN' || Boolean(user?.can_view_employee_pii)
   const hasDetail = intern && Boolean(intern.identity.can_view_pii)
 
+  async function handleRestore() {
+    const confirmed = await confirm({
+      title: 'Restore intern',
+      description: 'Restore this intern from the trash bin?',
+      confirmLabel: 'Restore',
+    })
+    if (confirmed) {
+      restoreMutation.mutate()
+    }
+  }
+
   async function handleDelete() {
     const confirmed = await confirm({
       title: 'Delete intern',
@@ -173,13 +196,16 @@ export function InternDetailPage() {
         description={
           intern
             ? `${intern.employment.unit} / ${intern.employment.job_position}`
-            : 'Intern profile and employment data.'
+            : isArchived
+              ? 'Archived intern.'
+              : 'Intern profile and employment data.'
         }
         actions={
           <>
             <Button asChild variant="secondary" size="icon" aria-label="Back" title="Back">
               <Link to="/interns"><ArrowLeft size={16} /></Link>
             </Button>
+            {isArchived ? null : <>
             {canWrite && !editBlockedText ? (
               <Button asChild variant="secondary" size="icon" aria-label="Edit" title="Edit">
                 <Link to={`/interns/${internId}/edit`}><Edit size={16} /></Link>
@@ -200,12 +226,21 @@ export function InternDetailPage() {
                 <Trash2 size={16} />
               </Button>
             ) : null}
+            </>}
           </>
         }
       />
 
       {internQuery.isLoading ? (
         <PanelMessage>Loading intern...</PanelMessage>
+      ) : isArchived ? (
+        <ArchivedRecordNotice
+          noun="intern"
+          listPath="/interns?is_deleted=true"
+          canRestore={canDelete}
+          restoring={restoreMutation.isPending}
+          onRestore={handleRestore}
+        />
       ) : internQuery.isError ? (
         <PanelMessage>Intern data is unavailable.</PanelMessage>
       ) : intern ? (

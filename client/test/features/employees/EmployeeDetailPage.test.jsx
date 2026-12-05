@@ -105,6 +105,41 @@ describe('EmployeeDetailPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Ari Employee' })).toBeVisible()
   })
 
+  it('shows an Archived screen with Restore for an archived employee, and opens the record after restoring', async () => {
+    let archived = true
+    const base = detailRoutes()
+    const routes = [
+      {
+        path: '/api/admin/employees/employee-1',
+        response: () => archived
+          ? jsonResponse({ errors: 'Employee is archived' }, 410)
+          : base[0].response({ method: 'GET' }),
+      },
+      {
+        path: '/api/admin/employees/restore/employee-1',
+        method: 'PATCH',
+        response: () => {
+          archived = false
+          return jsonResponse({ data: { id: 'employee-1' } })
+        },
+      },
+      ...base.slice(1),
+    ]
+    const { user } = renderDetail({ routes })
+
+    expect(await screen.findByText('This employee is archived.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Edit/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Employee is archived')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Restore/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Restore employee' })
+    await user.click(within(dialog).getByRole('button', { name: 'Restore' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ari Employee' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Archive' })).toBeVisible()
+  })
+
   it('renders a non-disclosing error state', async () => {
     renderDetail({ routes: detailRoutes({ status: 503 }) })
     expect(await screen.findByText('Employee data is unavailable.')).toBeVisible()

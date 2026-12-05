@@ -4,6 +4,7 @@ import { GoogleWorkspaceService, type GoogleSyncResult } from "./google-workspac
 import { isProtectedSuperAdminEmail } from "../utils/protected-admin";
 import { assertDomainCanReceiveEmail } from "../utils/email-domain";
 import { ResponseError } from "../error/response-error";
+import { notFoundOrArchived } from "../utils/archived-record";
 import {
   AdminRole,
   AuditAction,
@@ -867,7 +868,11 @@ export class InternService {
     });
 
     if (!intern) {
-      throw new ResponseError(404, "Intern not found");
+      throw await notFoundOrArchived(admin, "Intern", async () =>
+        (await prismaClient.intern.count({
+          where: { id: request.id, deleted_at: { not: null } },
+        })) > 0,
+      );
     }
 
     const employeeUnitScope = resolveEmployeeUnitScope(admin);

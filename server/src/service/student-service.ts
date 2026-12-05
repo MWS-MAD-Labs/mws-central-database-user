@@ -1,4 +1,5 @@
 import { ResponseError } from "../error/response-error";
+import { notFoundOrArchived } from "../utils/archived-record";
 import { GoogleWorkspaceService, type GoogleSyncResult } from "./google-workspace-service";
 import { assertDomainCanReceiveEmail } from "../utils/email-domain";
 import {
@@ -2260,7 +2261,11 @@ export class StudentService {
     });
 
     if (!person || !person.student) {
-      throw new ResponseError(404, "Student not found");
+      throw await notFoundOrArchived(admin, "Student", async () =>
+        (await prismaClient.student.count({
+          where: { id: request.id, deleted_at: { not: null } },
+        })) > 0,
+      );
     }
 
     const detailUnitScope = resolveStudentUnitScope(admin);

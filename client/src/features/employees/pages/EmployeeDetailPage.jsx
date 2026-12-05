@@ -10,6 +10,7 @@ import { Button } from '../../../components/ui/Button.jsx'
 import { Tabs } from '../../../components/ui/Tabs.jsx'
 import { useConfirm } from '../../../components/ui/useConfirm.js'
 import { PanelMessage } from '../../../components/ui/PanelMessage.jsx'
+import { ArchivedRecordNotice } from '../../../components/ui/ArchivedRecordNotice.jsx'
 import { StatusBadge } from '../../../components/ui/StatusBadge.jsx'
 import { PhotoCropDialog } from '../../../components/photo/PhotoCropDialog.jsx'
 import { PhotoLightbox } from '../../../components/photo/PhotoLightbox.jsx'
@@ -57,7 +58,10 @@ export function EmployeeDetailPage() {
     queryKey: ['employees', employeeId],
     queryFn: () => employeesApi.get(employeeId),
     enabled: Boolean(employeeId),
+    meta: { handlesArchived: true },
   })
+  // The server answers 410 to Super Admin for an employee that was archived.
+  const isArchived = employeeQuery.error?.status === 410
 
   const deleteMutation = useMutation({
     mutationFn: () => employeesApi.remove(employeeId),
@@ -74,6 +78,14 @@ export function EmployeeDetailPage() {
           typeof query.queryKey[1] === 'object' && query.queryKey[1] !== null,
       })
       navigate('/employees?is_deleted=true', { replace: true })
+    },
+  })
+
+  const restoreMutation = useMutation({
+    meta: { successMessage: 'Employee restored.' },
+    mutationFn: () => employeesApi.restore(employeeId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['employees'] })
     },
   })
 
@@ -221,6 +233,17 @@ export function EmployeeDetailPage() {
     setSearchParams(next)
   }
 
+  async function handleRestore() {
+    const confirmed = await confirm({
+      title: 'Restore employee',
+      description: 'Restore this employee from the trash bin?',
+      confirmLabel: 'Restore',
+    })
+    if (confirmed) {
+      restoreMutation.mutate()
+    }
+  }
+
   async function handleDelete() {
     const confirmed = await confirm({
       title: 'Archive employee',
@@ -251,13 +274,16 @@ export function EmployeeDetailPage() {
         description={
           employee
             ? `${employee.employment.employee_id} / ${employee.employment.unit}`
-            : 'Employee profile and employment data.'
+            : isArchived
+              ? 'Archived employee.'
+              : 'Employee profile and employment data.'
         }
         actions={
           <>
             <Button asChild variant="secondary" size="icon" aria-label="Back" title="Back">
               <Link to="/employees"><ArrowLeft size={16} /></Link>
             </Button>
+            {isArchived ? null : <>
             {canWrite && !editBlockedText ? (
               <Button asChild variant="secondary" size="icon" aria-label="Edit" title="Edit">
                 <Link to={`/employees/${employeeId}/edit`}><Edit size={16} /></Link>
@@ -288,12 +314,21 @@ export function EmployeeDetailPage() {
                 <Trash2 size={16} />
               </Button>
             ) : null}
+            </>}
           </>
         }
       />
 
       {employeeQuery.isLoading ? (
         <PanelMessage>Loading employee...</PanelMessage>
+      ) : isArchived ? (
+        <ArchivedRecordNotice
+          noun="employee"
+          listPath="/employees?is_deleted=true"
+          canRestore={canDelete}
+          restoring={restoreMutation.isPending}
+          onRestore={handleRestore}
+        />
       ) : employeeQuery.isError ? (
         <PanelMessage>Employee data is unavailable.</PanelMessage>
       ) : employee ? (

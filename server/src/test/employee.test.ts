@@ -4017,6 +4017,49 @@ describe("GET /api/admin/employees/:id", () => {
     return body.data as { id: string };
   };
 
+  it("tells SUPER_ADMIN an archived employee is archived, and everyone else it is not found", async () => {
+    const { accessToken } = await AdminUserTest.createSuperAdmin();
+    const { accessToken: dbAdminToken } =
+      await AdminUserTest.createDatabaseAdmin();
+    const archived = await createDummyEmployee(
+      accessToken,
+      "99.99.801",
+      "test_emp_archived_get@millennia21.id",
+    );
+    await prismaClient.employee.update({
+      where: { id: archived.id },
+      data: { deleted_at: new Date() },
+    });
+
+    const asSuperAdmin = await TestRequest.get(
+      `/api/admin/employees/${archived.id}`,
+      accessToken,
+    );
+    expect(asSuperAdmin.status).toBe(410);
+    expect((await asSuperAdmin.json()).errors).toBe("Employee is archived");
+    expect(
+      (await TestRequest.get(`/api/admin/employees/${archived.id}`, dbAdminToken))
+        .status,
+    ).toBe(404);
+    expect(
+      (
+        await TestRequest.get(
+          `/api/admin/employees/${crypto.randomUUID()}`,
+          accessToken,
+        )
+      ).status,
+    ).toBe(404);
+
+    await prismaClient.employee.update({
+      where: { id: archived.id },
+      data: { deleted_at: null },
+    });
+    expect(
+      (await TestRequest.get(`/api/admin/employees/${archived.id}`, accessToken))
+        .status,
+    ).toBe(200);
+  });
+
   it("should return detailed response (including sensitive fields) for SUPER_ADMIN", async () => {
     const { accessToken } = await AdminUserTest.createSuperAdmin();
     const targetEmployee = await createDummyEmployee(
