@@ -5487,6 +5487,22 @@ describe("PATCH /api/admin/employees/restore/:id", () => {
   });
 });
 
+// A day this many days from today at 00:00 UTC. A fixed date in the test data goes stale: a contract end date that has
+// passed makes the employee RESIGNED as soon as it is created, and a resigned employee cannot be extended.
+function daysFromToday(days: number): Date {
+  const date = new Date();
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date;
+}
+
+// Same month arithmetic as the service, so the expected end date is computed the way the extension is.
+function addMonths(date: Date, months: number): Date {
+  const result = new Date(date);
+  result.setMonth(result.getMonth() + months);
+  return result;
+}
+
 describe("PATCH /api/admin/employees/bulk/extend-contract", () => {
   let masterData: {
     unit: MasterUnit;
@@ -5547,11 +5563,12 @@ describe("PATCH /api/admin/employees/bulk/extend-contract", () => {
 
   it("should extend each selected employee from its own current end date", async () => {
     const { accessToken } = await AdminUserTest.createSuperAdmin();
+    const currentEnd = daysFromToday(60);
     const withEndDate = await createEmployee(
       accessToken,
       "601",
       "test_bulk_extend_with_end_date@millennia21.id",
-      { contract_end_date: new Date("2026-12-01").toISOString() },
+      { contract_end_date: currentEnd.toISOString() },
     );
     const withoutEndDate = await createEmployee(
       accessToken,
@@ -5581,7 +5598,7 @@ describe("PATCH /api/admin/employees/bulk/extend-contract", () => {
     );
     const withEndDateBody = await withEndDateResponse.json();
     expect(withEndDateBody.data.status_info.contract_end_date).toBe(
-      new Date("2027-06-01").toISOString(),
+      addMonths(currentEnd, 6).toISOString(),
     );
 
     const withoutEndDateResponse = await TestRequest.get(
@@ -5731,7 +5748,7 @@ describe("PATCH /api/admin/employees/bulk/extend-contract", () => {
       accessToken,
       "621",
       "test_bulk_ext_exact_with@millennia21.id",
-      { contract_end_date: new Date("2026-12-01").toISOString() },
+      { contract_end_date: daysFromToday(60).toISOString() },
     );
     const withoutEndDate = await createEmployee(
       accessToken,
@@ -5742,7 +5759,7 @@ describe("PATCH /api/admin/employees/bulk/extend-contract", () => {
       where: { id: withoutEndDate.id },
       data: { contract_end_date: null },
     });
-    const targetDate = new Date("2027-06-30").toISOString();
+    const targetDate = daysFromToday(400).toISOString();
 
     const response = await TestRequest.patch(
       "/api/admin/employees/bulk/extend-contract",
@@ -5991,7 +6008,7 @@ describe("PATCH /api/admin/employees/bulk/update", () => {
       "test_bulk_update_permanent_clear@millennia21.id",
       {
         employment_type: EmploymentType.CONTRACT,
-        contract_end_date: new Date("2026-12-01").toISOString(),
+        contract_end_date: daysFromToday(60).toISOString(),
       },
     );
 
