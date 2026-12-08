@@ -48,6 +48,35 @@ describe('MasterDataDialog', () => {
     })
   })
 
+  it('lets a subject be placed under a pillar of the philosophy of the school, or left out of them', async () => {
+    const onSubmit = mock(() => {})
+    const resource = { ...basicResource, id: 'subjects', singular: 'Subject', pillar: true }
+    const { user } = renderWithProviders(
+      <MasterDataDialog dialog={{ mode: 'create' }} resource={resource} onClose={() => {}} onSubmit={onSubmit} />,
+    )
+    await user.type(screen.getByPlaceholderText('Enter subject name'), 'cooking')
+
+    await user.click(screen.getByRole('button', { name: 'Not placed' }))
+    await user.click(screen.getByRole('option', { name: 'Practical Skills' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(onSubmit).toHaveBeenLastCalledWith({ name: 'Cooking', pillar: 'PRACTICAL_SKILLS' })
+  })
+
+  it('shows the pillar a subject is under when it is edited, and sends none when it is taken away', async () => {
+    const onSubmit = mock(() => {})
+    const resource = { ...basicResource, id: 'subjects', singular: 'Subject', pillar: true }
+    const { user } = renderWithProviders(
+      <MasterDataDialog dialog={{ mode: 'edit', record: { id: 'subject-1', name: 'Dance', pillar: 'PASSION' } }} resource={resource} onClose={() => {}} onSubmit={onSubmit} />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Passion' }))
+    await user.click(screen.getByRole('option', { name: 'Not placed' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(onSubmit).toHaveBeenLastCalledWith({ name: 'Dance', pillar: null })
+  })
+
   it('blocks narrowing unit scope and displays the affected assignments', async () => {
     const onSubmit = mock(() => {})
     const resource = {

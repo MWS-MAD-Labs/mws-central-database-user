@@ -83,7 +83,18 @@ export const academicYearsApi = {
     return response.data
   },
 }
-export const gradesApi = makeCrudApi('/api/admin/grades')
+export const gradesApi = {
+  ...makeCrudApi('/api/admin/grades'),
+
+  // The whole set of subjects of a grade, replacing the one there is.
+  async setSubjects(id, subjectIds) {
+    const response = await apiRequest(`/api/admin/grades/${id}/subjects`, {
+      method: 'PUT',
+      body: { subject_ids: subjectIds },
+    })
+    return response.data
+  },
+}
 export const classTeacherRoles = ['HOMEROOM', 'SUPPORTING_HOMEROOM', 'SUBJECT_TEACHER']
 
 export const classesApi = {

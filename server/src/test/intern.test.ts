@@ -400,6 +400,64 @@ describe("POST /api/admin/interns", () => {
   });
 });
 
+describe("GET /api/admin/interns/:id", () => {
+  async function cleanup() {
+    await InternTest.delete();
+    await AdminUserTest.delete();
+    await MasterDataTest.delete();
+  }
+
+  beforeEach(cleanup);
+  afterEach(cleanup);
+
+  it("tells SUPER_ADMIN an archived intern is archived, and everyone else it is not found", async () => {
+    const masterData = await MasterDataTest.create();
+    const { accessToken } = await AdminUserTest.createSuperAdmin(
+      masterData.unit.id,
+    );
+    const { accessToken: dbAdminToken } =
+      await AdminUserTest.createDatabaseAdmin();
+    const intern = await InternTest.create({
+      email: "test_intern_archived_get@millennia21.id",
+      unitId: masterData.unit.id,
+      jobPositionId: masterData.position.id,
+      buildingId: masterData.building.id,
+    });
+    await prismaClient.intern.update({
+      where: { id: intern.id },
+      data: { deleted_at: new Date() },
+    });
+
+    const asSuperAdmin = await TestRequest.get(
+      `/api/admin/interns/${intern.id}`,
+      accessToken,
+    );
+    expect(asSuperAdmin.status).toBe(410);
+    expect((await asSuperAdmin.json()).errors).toBe("Intern is archived");
+    expect(
+      (await TestRequest.get(`/api/admin/interns/${intern.id}`, dbAdminToken))
+        .status,
+    ).toBe(404);
+    expect(
+      (
+        await TestRequest.get(
+          `/api/admin/interns/${crypto.randomUUID()}`,
+          accessToken,
+        )
+      ).status,
+    ).toBe(404);
+
+    await prismaClient.intern.update({
+      where: { id: intern.id },
+      data: { deleted_at: null },
+    });
+    expect(
+      (await TestRequest.get(`/api/admin/interns/${intern.id}`, accessToken))
+        .status,
+    ).toBe(200);
+  });
+});
+
 describe("GET /api/admin/interns/:id/teaching-assignments", () => {
   async function cleanupTeachingAssignments() {
     await prismaClient.classTeacherAssignment.deleteMany({

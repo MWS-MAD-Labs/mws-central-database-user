@@ -15,6 +15,7 @@ import { gradesApi } from '../../academic/api/academicApi.js'
 import { unitsApi } from '../api/masterDataApi.js'
 import { distinctGradeUnits, isOperationalUnit } from '../utils/pcActivityUnits.js'
 import { ReassignmentImpactDialog } from './ReassignmentImpactDialog.jsx'
+import { REPORT_PILLARS } from '../utils/reportPillars.js'
 
 export function MasterDataDialog({
   dialog,
@@ -26,6 +27,7 @@ export function MasterDataDialog({
   const [values, setValues] = useState(() => ({
     name: dialog.record?.name || '',
     parentUnitId: dialog.record?.parent_id || '',
+    pillar: dialog.record?.pillar || '',
     flagValues: (resource.flags ?? []).reduce(
       (acc, flag) => ({
         ...acc,
@@ -169,6 +171,7 @@ export function MasterDataDialog({
     const payload = cleanPayload({
       name: trimmedOrUndefined(values.name),
       ...(resource.unitHierarchy ? { parent_id: values.parentUnitId || null } : {}),
+      ...(resource.pillar ? { pillar: values.pillar || null } : {}),
       ...values.flagValues,
       ...(resource.unitScope
         ? { unit_ids: values.allUnits ? [] : values.unitIds }
@@ -244,6 +247,21 @@ export function MasterDataDialog({
             }
           />
         </Field>
+
+        {resource.pillar ? (
+          <Field
+            label="Pillar"
+            hint="The part of the philosophy of the school this subject is under in the Mid Semester report. Leave empty to keep it out of that report."
+          >
+            <SearchableSelect
+              value={values.pillar}
+              onChange={(pillar) => setValues((current) => ({ ...current, pillar }))}
+              options={[{ value: '', label: 'Not placed' }, ...REPORT_PILLARS]}
+              placeholder="Select Pillar"
+              searchableThreshold={12}
+            />
+          </Field>
+        ) : null}
 
         {resource.unitHierarchy ? (
           <Field

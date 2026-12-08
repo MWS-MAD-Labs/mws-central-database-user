@@ -16,6 +16,7 @@ import {
   type GradeResponse,
   type GradeSortField,
   type SearchGradeRequest,
+  type SetGradeSubjectsRequest,
   type UpdateGradeRequest,
 } from "../model/grade-model";
 import { paginate, type Pageable } from "../model/page-model";
@@ -181,7 +182,7 @@ export class GradeService {
 
     const grade = await prismaClient.grade.findUniqueOrThrow({
       where: { id: newGrade.id },
-      include: { unit: true },
+      include: { unit: true, subjects: { select: { subject_id: true } } },
     });
     return toGradeResponse(grade);
   }
@@ -277,7 +278,57 @@ export class GradeService {
 
     const grade = await prismaClient.grade.findUniqueOrThrow({
       where: { id: updatedGradeId },
-      include: { unit: true },
+      include: { unit: true, subjects: { select: { subject_id: true } } },
+    });
+    return toGradeResponse(grade);
+  }
+
+  // The subjects of a grade, set as a whole: the ones named stay or are added, the others are taken away. A subject of the list must exist.
+  static async setSubjects(
+    admin: AdminUser,
+    request: SetGradeSubjectsRequest,
+    context: AuditRequestContext = {},
+  ): Promise<GradeResponse> {
+    if (admin.role !== AdminRole.SUPER_ADMIN) {
+      throw new ResponseError(403, "Forbidden: Only Super Admin can set the subjects of a grade");
+    }
+    const setRequest = Validation.validate(GradeValidation.SET_SUBJECTS, request);
+    const subjectIds = [...new Set(setRequest.subject_ids)];
+
+    const existing = await prismaClient.grade.findUnique({
+      where: { id: setRequest.id },
+      include: { subjects: { select: { subject_id: true } } },
+    });
+    if (!existing) throw new ResponseError(404, "Grade not found");
+    const found = await prismaClient.masterSubject.count({ where: { id: { in: subjectIds } } });
+    if (found !== subjectIds.length) throw new ResponseError(400, "Subject not found");
+
+    const before = existing.subjects.map((row) => row.subject_id).sort();
+    await prismaClient.$transaction(async (tx) => {
+      await tx.gradeSubject.deleteMany({ where: { grade_id: existing.id, subject_id: { notIn: subjectIds } } });
+      await tx.gradeSubject.createMany({
+        data: subjectIds.filter((id) => !before.includes(id)).map((subject_id) => ({ grade_id: existing.id, subject_id })),
+        skipDuplicates: true,
+      });
+      await AuditService.record(
+        {
+          action: AuditAction.UPDATE_MASTER_DATA,
+          source: AuditSource.UI,
+          entity_type: "Grade",
+          entity_id: existing.id,
+          admin_id: admin.id,
+          old_values: { subject_ids: before },
+          new_values: { subject_ids: [...subjectIds].sort() },
+          ip_address: context.ip_address,
+          user_agent: context.user_agent,
+        },
+        tx,
+      );
+    });
+
+    const grade = await prismaClient.grade.findUniqueOrThrow({
+      where: { id: existing.id },
+      include: { unit: true, subjects: { select: { subject_id: true } } },
     });
     return toGradeResponse(grade);
   }
@@ -376,7 +427,7 @@ export class GradeService {
   ): Promise<GradeResponse> {
     const grade = await prismaClient.grade.findUnique({
       where: { id: request.id },
-      include: { unit: true },
+      include: { unit: true, subjects: { select: { subject_id: true } } },
     });
     if (!grade) {
       throw new ResponseError(404, "Grade not found");
@@ -411,7 +462,7 @@ export class GradeService {
       findMany: async () => {
         const grades = await prismaClient.grade.findMany({
           where,
-          include: { unit: true },
+          include: { unit: true, subjects: { select: { subject_id: true } } },
           take: searchRequest.size,
           skip,
           orderBy: buildGradeOrderBy(

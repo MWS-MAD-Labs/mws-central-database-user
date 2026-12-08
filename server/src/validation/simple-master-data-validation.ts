@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ReportPillar } from "../generated/prisma/client";
 import { LIMITS } from "../constants/limits";
 import { SIMPLE_MASTER_DATA_SORT_FIELDS } from "../model/simple-master-data-model";
 
@@ -6,6 +7,7 @@ export class SimpleMasterDataValidation {
   static readonly CREATE = z.object({
     name: z.string().min(1, "Name is required").max(LIMITS.MASTER_NAME_MAX, `Name can have up to ${LIMITS.MASTER_NAME_MAX} characters`),
     parent_id: z.string().min(1, "Parent Unit is required").nullable().optional(),
+    pillar: z.enum(ReportPillar, { error: "Pillar is not one of the pillars" }).nullable().optional(),
   });
 
   static readonly UPDATE = z.object({
@@ -16,6 +18,7 @@ export class SimpleMasterDataValidation {
       .max(LIMITS.MASTER_NAME_MAX, `Name can have up to ${LIMITS.MASTER_NAME_MAX} characters`)
       .optional(),
     parent_id: z.string().min(1, "Parent Unit is required").nullable().optional(),
+    pillar: z.enum(ReportPillar, { error: "Pillar is not one of the pillars" }).nullable().optional(),
   });
 
   static readonly DELETE = z.object({

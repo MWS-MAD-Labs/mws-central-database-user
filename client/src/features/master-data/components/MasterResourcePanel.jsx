@@ -24,6 +24,7 @@ import { FilterSelect } from "../../../components/ui/FormControls.jsx";
 import { unitsApi } from "../api/masterDataApi.js";
 import { isOperationalUnit } from "../utils/pcActivityUnits.js";
 import { ListPopover } from "../../../components/ui/ListPopover.jsx";
+import { pillarLabel } from "../utils/reportPillars.js";
 
 function UnitScopeValue({ item }) {
   const names = (item.units || []).map((unit) => unit.name);
@@ -213,6 +214,7 @@ export function MasterResourcePanel({ resource }) {
             ))}
             {resource.unitScope ? <th className="px-4 py-3">Unit</th> : null}
             {resource.unitHierarchy ? <th className="px-4 py-3">Parent Unit</th> : null}
+            {resource.pillar ? <th className="px-4 py-3">Pillar</th> : null}
             {resource.positionCapacity ? (
               <th className="px-4 py-3">Active Holder Limit</th>
             ) : null}
@@ -234,6 +236,7 @@ export function MasterResourcePanel({ resource }) {
               (resource.flags?.length ?? 0) +
               (resource.unitScope ? 1 : 0) +
               (resource.unitHierarchy ? 1 : 0) +
+              (resource.pillar ? 1 : 0) +
               (resource.positionCapacity ? 1 : 0)
             }
             label={resource.itemLabel}
@@ -272,6 +275,9 @@ export function MasterResourcePanel({ resource }) {
                     <td className="px-4 py-3 text-(--mws-muted)">
                       {(unitsQuery.data?.data || []).find((unit) => unit.id === item.parent_id)?.name || 'Top level'}
                     </td>
+                  ) : null}
+                  {resource.pillar ? (
+                    <td className="px-4 py-3 text-(--mws-muted)">{pillarLabel(item.pillar)}</td>
                   ) : null}
                   {resource.positionCapacity ? (
                     <td className="px-4 py-3 text-(--mws-muted)">

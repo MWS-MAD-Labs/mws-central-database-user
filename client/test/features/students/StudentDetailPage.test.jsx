@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { AuthContext } from '../../../src/features/auth/context/authContext.js'
 import { ConfirmProvider } from '../../../src/components/ui/ConfirmDialog.jsx'
 import { StudentDetailPage } from '../../../src/features/students/pages/StudentDetailPage.jsx'
+import { rememberReveal } from '../../../src/lib/piiRevealMemory.js'
 import { renderWithProviders } from '../../helpers/render.jsx'
 import { createFetchRouter, jsonResponse } from '../../helpers/http.js'
 import {
@@ -159,6 +160,71 @@ describe('StudentDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Change Photo' })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Health' })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Special Education' })).not.toBeInTheDocument()
+  })
+
+  it('shows an Archived screen with Restore for an archived student, and opens the record after restoring', async () => {
+    let archived = true
+    const routes = [
+      {
+        path: '/api/admin/students/student-1',
+        response: () => archived
+          ? jsonResponse({ errors: 'Student is archived' }, 410)
+          : jsonResponse({ data: studentFixture() }),
+      },
+      {
+        path: '/api/admin/students/restore/student-1',
+        method: 'PATCH',
+        response: () => {
+          archived = false
+          return jsonResponse({ data: { id: 'student-1' } })
+        },
+      },
+      ...detailRoutes().slice(1),
+    ]
+    const { user, fetchMock } = renderDetail({ routes })
+
+    expect(await screen.findByText('This student is archived.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Student is archived')).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/enrollments'))).toBe(false)
+
+    // Restore sits in the corner of the header, where Archive was, and again on the screen itself.
+    expect(screen.getAllByRole('button', { name: /Restore/ })).toHaveLength(2)
+    await user.click(screen.getAllByRole('button', { name: /Restore/ })[0])
+    const dialog = await screen.findByRole('dialog', { name: 'Restore student' })
+    await user.click(within(dialog).getByRole('button', { name: 'Restore' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ari Student' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Archive' })).toBeVisible()
+    await act(async () => { await Promise.resolve() })
+  })
+
+  it('does not offer Restore to a role that cannot restore', async () => {
+    const routes = [
+      {
+        path: '/api/admin/students/student-1',
+        response: () => jsonResponse({ errors: 'Student is archived' }, 410),
+      },
+      ...detailRoutes().slice(1),
+    ]
+    renderDetail({ user: elementaryDatabaseAdmin, routes })
+
+    expect(await screen.findByText('This student is archived.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Restore/ })).not.toBeInTheDocument()
+  })
+
+  it('does not ask for sensitive fields of an archived student, even when they were opened earlier in the session', async () => {
+    rememberReveal('student-pii:student-1')
+    const routes = [
+      { path: '/api/admin/students/student-1', response: () => jsonResponse({ errors: 'Student is archived' }, 410) },
+      ...detailRoutes().slice(1),
+    ]
+    const { fetchMock } = renderDetail({ routes })
+
+    expect(await screen.findByText('This student is archived.')).toBeVisible()
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/sensitive-fields/access'))).toBe(false)
   })
 
   it('confirms and submits deactivation', async () => {

@@ -8,6 +8,7 @@ import {
   EnrollmentTest,
   HealthRecordTest,
   HealthNoteTest,
+  VaccineRecordTest,
   ConsentTest,
   ParentGuardianTest,
   PCActivityTest,
@@ -50,6 +51,7 @@ async function cleanup() {
   await prismaClient.syncLog.deleteMany({});
   await ConsentTest.delete();
   await HealthNoteTest.delete();
+  await VaccineRecordTest.delete();
   await HealthRecordTest.delete();
   await ParentGuardianTest.delete();
   await PCActivityTest.delete();
@@ -581,6 +583,31 @@ describe("Student internal API", () => {
       });
       expect(auditLog.entity_type).toBe("Student");
       expect(auditLog.entity_id).toBe(person.student!.id);
+    });
+
+    it("should give the height, the weight and every vaccine with whether the student has had it", async () => {
+      const { token } = await ApiClientTest.createWithToken({ scopeNames: [HEALTH_SCOPE] });
+      const person = await StudentTest.create({
+        email: "health_measures@millennia21.id",
+        nis: "9500303",
+        currentGradeId: gradeId,
+        joinGradeId: gradeId,
+        joinAcademicYearId: academicYearId,
+      });
+      await prismaClient.healthRecord.create({ data: { student_id: person.student!.id, height_cm: 153.5, weight_kg: 57 } });
+      await VaccineRecordTest.create({ studentId: person.student!.id, vaccineType: "POLIO", received: true });
+      await VaccineRecordTest.create({ studentId: person.student!.id, vaccineType: "BCG", received: false });
+
+      const response = await TestRequest.get(`/api/internal/students/${person.student!.id}/health`, undefined, authHeader(token));
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(body.data).toMatchObject({ height_cm: 153.5, weight_kg: 57 });
+      expect(body.data.vaccines).toHaveLength(8);
+      expect(body.data.vaccines.find((row: { vaccine_type: string }) => row.vaccine_type === "POLIO")).toEqual({ vaccine_type: "POLIO", received: true });
+      expect(body.data.vaccines.find((row: { vaccine_type: string }) => row.vaccine_type === "BCG").received).toBe(false);
+      // A vaccine with no record is not received.
+      expect(body.data.vaccines.find((row: { vaccine_type: string }) => row.vaccine_type === "MMR").received).toBe(false);
     });
 
     it("should reject a client that lacks the health scope", async () => {
@@ -1233,6 +1260,24 @@ describe("Student internal API", () => {
       expect(JSON.stringify(body)).not.toContain("Mawar");
     });
 
+    it("gives the phone of each parent only to a token that also has the students scope", async () => {
+      const student = (await active("guardians_p@millennia21.id", "9500610")).student!;
+      const father = await ParentGuardianTest.create({ studentId: student.id, type: ParentType.FATHER, fullName: "Rano Ayah", email: "rano@example.com", phone: " 0813 1111 ", isPrimary: true });
+      const mother = await ParentGuardianTest.create({ studentId: student.id, type: ParentType.MOTHER, fullName: "Ayu Ibu", email: "ayu@example.com" });
+      await prismaClient.parentGuardian.update({ where: { id: mother.id }, data: { legacy_phone: "0812-legacy" } });
+      const bare = await ParentGuardianTest.create({ studentId: student.id, type: ParentType.GUARDIAN, fullName: "Wali", email: "wali@example.com" });
+
+      const narrow = await ApiClientTest.createWithToken({ scopeNames: [GUARDIANS_SCOPE] });
+      expect(JSON.stringify(await (await get(narrow.token)).json())).not.toContain("0813");
+
+      const wide = await ApiClientTest.createWithToken({ scopeNames: [GUARDIANS_SCOPE, "students:read"] });
+      const body = await (await get(wide.token)).json();
+      const phoneOf = (id: string) => body.data.find((row: { id: string }) => row.id === id).phone;
+      expect(phoneOf(father.id)).toBe("0813 1111");
+      expect(phoneOf(mother.id)).toBe("0812-legacy");
+      expect(phoneOf(bare.id)).toBeNull();
+    });
+
     it("leaves out a guardian without an email, one that was deleted, and the guardians of a student who is not active", async () => {
       const { token } = await ApiClientTest.createWithToken({ scopeNames: [GUARDIANS_SCOPE] });
       const student = (await active("guardians_b@millennia21.id", "9500602")).student!;
@@ -1330,6 +1375,49 @@ describe("Student internal API", () => {
       });
       expect(body.data[0].blood_type).toBeUndefined();
       expect(body.data[0].has_professional_report).toBeUndefined();
+    });
+
+    it("carries the birth date, the primary parent's address and phone, and the principal and SE coordinator of the unit", async () => {
+      const { token } = await ApiClientTest.createWithToken({ scopeNames: [SPECIAL_EDUCATION_SCOPE] });
+      await prismaClient.grade.update({ where: { id: gradeId }, data: { unit_id: unitId } });
+      const positionNamed = async (name: string) => {
+        const found = await prismaClient.masterJobPosition.findUnique({ where: { name } });
+        return found ?? prismaClient.masterJobPosition.create({ data: { name } });
+      };
+      const principalPosition = await positionNamed("Principal");
+      const coordinatorPosition = await positionNamed("SE Coordinator");
+      const principal = await EmployeeTest.create({ email: "test_stuapi_se_principal@millennia21.id", unitId, jobPositionId: principalPosition.id, jobLevelId, buildingId });
+      const coordinator = await EmployeeTest.create({ email: "test_stuapi_se_coordinator@millennia21.id", unitId, jobPositionId: coordinatorPosition.id, jobLevelId, buildingId });
+      const eligible = await StudentTest.create({ email: "special_education_profile@millennia21.id", nis: "9500495", status: StudentStatus.ACTIVE, currentGradeId: gradeId, joinGradeId: gradeId, joinAcademicYearId: academicYearId, currentClassId: classId, sn: true });
+      await prismaClient.studentSpecialNeedsProfile.create({ data: { student_id: eligible.student!.id, needs: { create: { need_type: "OTHER", description: "Reads below grade level." } } } });
+      await prismaClient.parentGuardian.create({ data: { student_id: eligible.student!.id, type: "FATHER", full_name: "Test Father", phone: "0811111", address: "Father street" } });
+      await prismaClient.parentGuardian.create({ data: { student_id: eligible.student!.id, type: "MOTHER", full_name: "Test Mother", phone: "0822222", address: "Mother street", is_primary: true } });
+      try {
+        const response = await TestRequest.get("/api/internal/students/special-education", undefined, authHeader(token));
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body.data[0]).toMatchObject({
+          birth_date: eligible.birth_date.toISOString(),
+          address: "Mother street",
+          phone: "0822222",
+          team: { principal: { person_id: principal.id, full_name: principal.full_name }, se_head: { person_id: coordinator.id, full_name: coordinator.full_name } },
+        });
+        expect(body.data[0].father_name).toBeUndefined();
+      } finally {
+        await EmployeeTest.delete();
+        await prismaClient.masterJobPosition.deleteMany({ where: { name: { in: ["Principal", "SE Coordinator"] }, employees: { none: {} } } }).catch(() => undefined);
+      }
+    });
+
+    it("gives no address, phone or team where there is none", async () => {
+      const { token } = await ApiClientTest.createWithToken({ scopeNames: [SPECIAL_EDUCATION_SCOPE] });
+      const eligible = await StudentTest.create({ email: "special_education_bare@millennia21.id", nis: "9500494", status: StudentStatus.ACTIVE, currentGradeId: gradeId, joinGradeId: gradeId, joinAcademicYearId: academicYearId, currentClassId: classId, sn: true });
+      await prismaClient.studentSpecialNeedsProfile.create({ data: { student_id: eligible.student!.id, needs: { create: { need_type: "OTHER", description: "Reads below grade level." } } } });
+
+      const body = await (await TestRequest.get("/api/internal/students/special-education", undefined, authHeader(token))).json();
+
+      expect(body.data[0]).toMatchObject({ address: null, phone: null, team: { principal: null, se_head: null } });
     });
 
     it("leaves out a profiled student whose class is not active", async () => {

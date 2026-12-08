@@ -8,6 +8,7 @@ import {
   FileSignature,
   HeartPulse,
   RefreshCw,
+  RotateCcw,
   Trash2,
   UserCheck,
   UserRound,
@@ -19,6 +20,7 @@ import { PageHeader } from "../../../components/layout/PageHeader.jsx";
 import { Button } from "../../../components/ui/Button.jsx";
 import { useConfirm } from "../../../components/ui/useConfirm.js";
 import { PanelMessage } from "../../../components/ui/PanelMessage.jsx";
+import { ArchivedRecordNotice } from "../../../components/ui/ArchivedRecordNotice.jsx";
 import { StatusBadge } from "../../../components/ui/StatusBadge.jsx";
 import { Tabs } from "../../../components/ui/Tabs.jsx";
 import { EnrollmentHistoryPanel } from "../../academic/components/EnrollmentHistoryPanel.jsx";
@@ -128,7 +130,10 @@ export function StudentDetailPage() {
     queryKey: ["students", studentId],
     queryFn: () => studentsApi.get(studentId),
     enabled: Boolean(studentId),
+    meta: { handlesArchived: true },
   });
+  // The server answers 410 to Super Admin for a student that was archived.
+  const isArchived = studentQuery.error?.status === 410;
 
   const optionsQuery = useQuery({
     queryKey: ["student-form-options"],
@@ -138,7 +143,7 @@ export function StudentDetailPage() {
   const enrollmentHistoryQuery = useQuery({
     queryKey: ["students", studentId, "enrollments"],
     queryFn: () => enrollmentsApi.history(studentId),
-    enabled: Boolean(studentId),
+    enabled: Boolean(studentId) && studentQuery.isSuccess,
   });
   const latestPromotion = (enrollmentHistoryQuery.data || []).find(
     (enrollment) => enrollment.promoted_from_enrollment_id,
@@ -167,6 +172,14 @@ export function StudentDetailPage() {
           typeof query.queryKey[1] === "object" && query.queryKey[1] !== null,
       });
       navigate("/students?is_deleted=true", { replace: true });
+    },
+  });
+
+  const restoreMutation = useMutation({
+    meta: { successMessage: "Student restored." },
+    mutationFn: () => studentsApi.restore(studentId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["students"] });
     },
   });
 
@@ -201,7 +214,9 @@ export function StudentDetailPage() {
   });
 
   const student = studentQuery.data;
-  const pii = useStudentPiiReveal(studentId, student?.identity?.full_name);
+  const pii = useStudentPiiReveal(studentId, student?.identity?.full_name, {
+    enabled: studentQuery.isSuccess,
+  });
   const birthDateWarning = pii.data?.birth_date
     ? getBirthDateWarning(pii.data.birth_date)
     : null;
@@ -276,6 +291,17 @@ export function StudentDetailPage() {
     }
   }
 
+  async function handleRestore() {
+    const confirmed = await confirm({
+      title: "Restore student",
+      description: "Restore this student from the trash bin?",
+      confirmLabel: "Restore",
+    });
+    if (confirmed) {
+      restoreMutation.mutate();
+    }
+  }
+
   async function handleDeactivate() {
     const confirmed = await confirm({
       title: "Deactivate student",
@@ -296,13 +322,28 @@ export function StudentDetailPage() {
         description={
           student
             ? `${student.academic.nis || "No NIS yet"} / ${student.academic.current_grade}`
-            : "Student identity and academic record."
+            : isArchived
+              ? "Archived student."
+              : "Student identity and academic record."
         }
         actions={
           <>
             <Button asChild variant="secondary" size="icon" aria-label="Back" title="Back">
               <Link to="/students"><ArrowLeft size={16} /></Link>
             </Button>
+            {isArchived ? (
+              canDelete ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={restoreMutation.isPending}
+                  onClick={handleRestore}
+                  size="icon" aria-label="Restore" title="Restore"
+                >
+                  <RotateCcw size={16} />
+                </Button>
+              ) : null
+            ) : <>
             {canWrite && !editBlockedText ? (
               <Button asChild variant="secondary" size="icon" aria-label="Edit" title="Edit">
                 <Link to={`/students/${studentId}/edit`}><Edit size={16} /></Link>
@@ -352,12 +393,21 @@ export function StudentDetailPage() {
                 <Trash2 size={16} />
               </Button>
             ) : null}
+            </>}
           </>
         }
       />
 
       {studentQuery.isLoading ? (
         <PanelMessage>Loading student...</PanelMessage>
+      ) : isArchived ? (
+        <ArchivedRecordNotice
+          noun="student"
+          listPath="/students?is_deleted=true"
+          canRestore={canDelete}
+          restoring={restoreMutation.isPending}
+          onRestore={handleRestore}
+        />
       ) : studentQuery.isError ? (
         <PanelMessage>Student data is unavailable.</PanelMessage>
       ) : student ? (

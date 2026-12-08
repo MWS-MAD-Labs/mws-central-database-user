@@ -1,9 +1,12 @@
+import type { ReportPillar } from "../generated/prisma/client";
 import type { AuditValue } from "./audit-log-model";
 
 export type SimpleMasterDataEntity = {
   id: string;
   name: string;
   parent_id?: string | null;
+  // Only the subjects have one.
+  pillar?: ReportPillar | null;
   // Only lists whose rows are referred to by a fixed key have one.
   key?: string | null;
   created_at: Date;
@@ -17,12 +20,14 @@ export type SimpleMasterDataSortField =
 export type CreateSimpleMasterDataRequest = {
   name: string;
   parent_id?: string | null;
+  pillar?: ReportPillar | null;
 };
 
 export type UpdateSimpleMasterDataRequest = {
   id: string;
   name?: string;
   parent_id?: string | null;
+  pillar?: ReportPillar | null;
 };
 
 export type GetSimpleMasterDataRequest = {
@@ -46,6 +51,7 @@ export type SimpleMasterDataResponse = {
   key?: string;
   name: string;
   parent_id?: string | null;
+  pillar?: ReportPillar | null;
   created_at: string;
   updated_at: string;
 };
@@ -58,6 +64,7 @@ export function toSimpleMasterDataResponse(
     ...(entity.key ? { key: entity.key } : {}),
     name: entity.name,
     ...(entity.parent_id !== undefined ? { parent_id: entity.parent_id } : {}),
+    ...(entity.pillar !== undefined ? { pillar: entity.pillar } : {}),
     created_at: entity.created_at.toISOString(),
     updated_at: entity.updated_at.toISOString(),
   };
@@ -70,5 +77,6 @@ export function toSimpleMasterDataAuditSnapshot(
     name: entity.name,
     ...(entity.key ? { key: entity.key } : {}),
     ...(entity.parent_id !== undefined ? { parent_id: entity.parent_id } : {}),
+    ...(entity.pillar !== undefined ? { pillar: entity.pillar } : {}),
   };
 }

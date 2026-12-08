@@ -344,6 +344,21 @@ Restore only works from the trash bin. Try it again and you'll get `400
 "Employee is not in the trash bin. It might be active or permanently
 deleted."`.
 
+The detail endpoint does not serve an archived employee. A Super Admin gets
+`410 "Employee is archived"`, which is how the admin screen knows to offer
+Restore. Any other admin gets the same `404 "Employee not found"` as for an id
+that does not exist. Try it while the employee is in the trash bin:
+
+```sh
+curl -s -w "\n%{http_code}\n" "$BASE/api/admin/employees/$EMPLOYEE_ID" \
+  -H "Cookie: access_token=$ADMIN_TOKEN"
+# -> {"errors":"Employee is archived"} 410
+
+curl -s -w "\n%{http_code}\n" "$BASE/api/admin/employees/$EMPLOYEE_ID" \
+  -H "Cookie: access_token=$DB_ADMIN_TOKEN"
+# -> {"errors":"Employee not found"} 404
+```
+
 ## 6. Permission boundaries
 
 The seed script also creates a Database Admin and a Viewer, both scoped to

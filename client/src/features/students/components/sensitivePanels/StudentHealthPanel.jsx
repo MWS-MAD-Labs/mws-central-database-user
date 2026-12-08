@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { EyeOff, HeartPulse, Pencil, Plus } from 'lucide-react'
+import { EyeOff, HeartPulse, Pencil } from 'lucide-react'
 import { useState } from 'react'
+import { ActionsMenu, ActionsMenuItem } from '../../../../components/ui/ActionsMenu.jsx'
 import { Button } from '../../../../components/ui/Button.jsx'
 import { useConfirm } from '../../../../components/ui/useConfirm.js'
 import { CrudDialog } from '../../../../components/ui/CrudDialog.jsx'
@@ -9,11 +10,13 @@ import {
   Field,
   LimitedField,
   SearchableSelect,
+  TextInput,
 } from '../../../../components/ui/FormControls.jsx'
 import { PanelMessage } from '../../../../components/ui/PanelMessage.jsx'
 import { StatusBadge } from '../../../../components/ui/StatusBadge.jsx'
 import { cleanPayload, dateInputFromIso, isoFromDateInput, trimmedOrUndefined } from '../../../../lib/form.js'
 import { enumOptions, formatDate, formatStatus, statusTone } from '../../../../lib/format.js'
+import { LIMITS } from '../../../../lib/limits.js'
 import { forgetReveal, hasRecentReveal, rememberReveal } from '../../../../lib/piiRevealMemory.js'
 import { bloodTypes, healthNoteStatuses, studentSensitiveApi } from '../../api/studentSensitiveApi.js'
 import { DialogFooter, PanelFrame, SensitiveDataReveal, SummaryCard } from './panelPrimitives.jsx'
@@ -46,14 +49,9 @@ export function StudentHealthPanel({ studentId, canWrite, canViewSensitive }) {
     queryFn: () => studentSensitiveApi.getHealthRecord(studentId),
     enabled: Boolean(studentId) && canViewSensitive && revealed,
   })
-  const notesQuery = useQuery({
-    queryKey: ['students', studentId, 'health-notes', 'HEALTH_INFO'],
-    queryFn: () =>
-      studentSensitiveApi.listHealthNotes(studentId, {
-        category: 'HEALTH_INFO',
-      }),
-    enabled: Boolean(studentId) && canViewSensitive && revealed,
-  })
+  // The notes of each kind, listed apart: what is said of the health, and what is said of the diet.
+  const notesQuery = useNotes(studentId, 'HEALTH_INFO', canViewSensitive && revealed)
+  const dietQuery = useNotes(studentId, 'DIETARY_HABITS', canViewSensitive && revealed)
 
   const createNoteMutation = useMutation({
     meta: { successMessage: "Health note added." },
@@ -106,7 +104,7 @@ export function StudentHealthPanel({ studentId, canWrite, canViewSensitive }) {
     <PanelFrame
       title="Health Information"
       icon={HeartPulse}
-      isFetching={recordQuery.isFetching || notesQuery.isFetching}
+      isFetching={recordQuery.isFetching || notesQuery.isFetching || dietQuery.isFetching}
       action={
         <>
           <Button type="button" variant="ghost" onClick={() => {
@@ -117,12 +115,23 @@ export function StudentHealthPanel({ studentId, canWrite, canViewSensitive }) {
           >
             <EyeOff size={15} />
           </Button>
-          {canWrite ? <Button type="button" variant="secondary" onClick={() => setRecordDialog(true)} size="icon" aria-label={recordQuery.data ? 'Edit Health Information' : 'Create Health Information'} title={recordQuery.data ? 'Edit Health Information' : 'Create Health Information'}>
-            {recordQuery.data ? <Pencil size={15} /> : <Plus size={15} />}
-          </Button> : null}
-          {canWrite ? <Button type="button" onClick={() => setNoteDialog({ mode: 'create' })} size="icon" aria-label="Add Health Note" title="Add Health Note">
-            <Plus size={15} />
-          </Button> : null}
+          {canWrite ? (
+            <ActionsMenu label="Health Information actions">
+              {(closeMenu) => (
+                <>
+                  <ActionsMenuItem onClick={() => { closeMenu(); setRecordDialog(true) }}>
+                    {recordQuery.data ? 'Edit Health Info' : 'Create Health Info'}
+                  </ActionsMenuItem>
+                  <ActionsMenuItem onClick={() => { closeMenu(); setNoteDialog({ mode: 'create', category: 'HEALTH_INFO' }) }}>
+                    Add Health Info Note
+                  </ActionsMenuItem>
+                  <ActionsMenuItem onClick={() => { closeMenu(); setNoteDialog({ mode: 'create', category: 'DIETARY_HABITS' }) }}>
+                    Add Dietary Note
+                  </ActionsMenuItem>
+                </>
+              )}
+            </ActionsMenu>
+          ) : null}
         </>
       }
     >
@@ -133,34 +142,12 @@ export function StudentHealthPanel({ studentId, canWrite, canViewSensitive }) {
           value={recordQuery.data?.needs_assistance ? 'Yes' : 'No'}
           tone={recordQuery.data?.needs_assistance ? 'amber' : 'green'}
         />
+        <SummaryCard label="Height" value={recordQuery.data?.height_cm != null ? `${recordQuery.data.height_cm} cm` : 'Not measured'} />
+        <SummaryCard label="Weight" value={recordQuery.data?.weight_kg != null ? `${recordQuery.data.weight_kg} kg` : 'Not measured'} />
       </div>
 
-      {(notesQuery.data || []).length === 0 ? (
-        <PanelMessage>No health notes yet.</PanelMessage>
-      ) : (
-        <div className="space-y-3">
-          {(notesQuery.data || []).map((note) => (
-            <article key={note.id} className="min-w-0 rounded-2xl border border-(--mws-line) bg-white p-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge tone={statusTone(note.status)}>{formatStatus(note.status)}</StatusBadge>
-                  </div>
-                  <p className="mt-2 text-sm leading-6 text-(--mws-charcoal)">
-                    {note.description}
-                  </p>
-                  <p className="mt-1 text-xs text-(--mws-muted)">
-                    Noted {formatDate(note.noted_date)} / Resolved {formatDate(note.resolved_date)}
-                  </p>
-                </div>
-                {canWrite ? <Button type="button" variant="ghost" size="icon" aria-label="Edit" title="Edit" onClick={() => setNoteDialog({ mode: 'edit', record: note })}>
-                  <Pencil size={15} />
-                </Button> : null}
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
+      <NoteList title="Health Info" notes={notesQuery.data || []} empty="No health notes yet." canWrite={canWrite} onEdit={(note) => setNoteDialog({ mode: 'edit', record: note })} />
+      <NoteList title="Dietary Habits" notes={dietQuery.data || []} empty="No dietary notes yet." canWrite={canWrite} onEdit={(note) => setNoteDialog({ mode: 'edit', record: note })} />
 
       {canWrite && noteDialog ? (
           <HealthNoteDialog
@@ -189,6 +176,46 @@ export function StudentHealthPanel({ studentId, canWrite, canViewSensitive }) {
   )
 }
 
+function useNotes(studentId, category, enabled) {
+  return useQuery({
+    queryKey: ['students', studentId, 'health-notes', category],
+    queryFn: () => studentSensitiveApi.listHealthNotes(studentId, { category }),
+    enabled: Boolean(studentId) && enabled,
+  })
+}
+
+function NoteList({ title, notes, empty, canWrite, onEdit }) {
+  return (
+    <section className="mt-4 space-y-3" aria-label={title}>
+      <h3 className="font-display text-sm font-bold text-(--mws-charcoal)">{title}</h3>
+      {notes.length === 0 ? (
+        <PanelMessage>{empty}</PanelMessage>
+      ) : (
+        notes.map((note) => (
+          <article key={note.id} className="min-w-0 rounded-2xl border border-(--mws-line) bg-white p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge tone={statusTone(note.status)}>{formatStatus(note.status)}</StatusBadge>
+                </div>
+                <p className="mt-2 text-sm leading-6 text-(--mws-charcoal)">{note.description}</p>
+                <p className="mt-1 text-xs text-(--mws-muted)">
+                  Noted {formatDate(note.noted_date)} / Resolved {formatDate(note.resolved_date)}
+                </p>
+              </div>
+              {canWrite ? (
+                <Button type="button" variant="ghost" size="icon" aria-label="Edit" title="Edit" onClick={() => onEdit(note)}>
+                  <Pencil size={15} />
+                </Button>
+              ) : null}
+            </div>
+          </article>
+        ))
+      )}
+    </section>
+  )
+}
+
 function HealthNoteDialog({ dialog, isSubmitting, onClose, onSubmit }) {
   const [values, setValues] = useState(() => ({
     description: dialog.record?.description || '',
@@ -207,7 +234,7 @@ function HealthNoteDialog({ dialog, isSubmitting, onClose, onSubmit }) {
     setHasAttemptedSubmit(true)
     if (!values.description.trim()) return
     onSubmit(cleanPayload({
-      category: dialog.mode === 'create' ? 'HEALTH_INFO' : undefined,
+      category: dialog.mode === 'create' ? (dialog.category ?? 'HEALTH_INFO') : undefined,
       description: trimmedOrUndefined(values.description),
       status: values.status,
       noted_date: isoFromDateInput(values.noted_date),
@@ -251,17 +278,38 @@ function HealthNoteDialog({ dialog, isSubmitting, onClose, onSubmit }) {
   )
 }
 
+// Digits with one dot and one decimal at most, so nothing but a measure can be typed.
+const cleanMeasure = (raw) => {
+  const [whole = '', ...rest] = raw.replace(/[^\d.]/g, '').split('.')
+  return rest.length === 0 ? whole.slice(0, 3) : `${whole.slice(0, 3)}.${rest.join('').slice(0, 1)}`
+}
+
+const measureError = (text, name, min, max) => {
+  if (text === '') return undefined
+  const value = Number(text)
+  if (!Number.isFinite(value) || value < min || value > max) return `${name} is between ${min} and ${max}.`
+  return undefined
+}
+
 function HealthInformationDialog({ healthRecord, isSubmitting, onClose, onSubmit }) {
   const [values, setValues] = useState(() => ({
     blood_type: healthRecord?.blood_type || '',
     needs_assistance: Boolean(healthRecord?.needs_assistance),
+    height_cm: healthRecord?.height_cm != null ? String(healthRecord.height_cm) : '',
+    weight_kg: healthRecord?.weight_kg != null ? String(healthRecord.weight_kg) : '',
   }))
+  const heightError = measureError(values.height_cm, 'Height', LIMITS.HEIGHT_CM_MIN, LIMITS.HEIGHT_CM_MAX)
+  const weightError = measureError(values.weight_kg, 'Weight', LIMITS.WEIGHT_KG_MIN, LIMITS.WEIGHT_KG_MAX)
 
   function submit(event) {
     event.preventDefault()
+    if (heightError || weightError) return
     onSubmit({
       blood_type: values.blood_type || undefined,
       needs_assistance: values.needs_assistance,
+      // An empty box takes the measure away.
+      height_cm: values.height_cm === '' ? null : Number(values.height_cm),
+      weight_kg: values.weight_kg === '' ? null : Number(values.weight_kg),
     })
   }
 
@@ -277,6 +325,14 @@ function HealthInformationDialog({ healthRecord, isSubmitting, onClose, onSubmit
             searchPlaceholder="Search Blood Type"
           />
         </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Height (cm)" error={heightError}>
+            <TextInput inputMode="decimal" invalid={Boolean(heightError)} value={values.height_cm} placeholder="e.g. 153.5" onChange={(event) => setValues({ ...values, height_cm: cleanMeasure(event.target.value) })} />
+          </Field>
+          <Field label="Weight (kg)" error={weightError}>
+            <TextInput inputMode="decimal" invalid={Boolean(weightError)} value={values.weight_kg} placeholder="e.g. 57" onChange={(event) => setValues({ ...values, weight_kg: cleanMeasure(event.target.value) })} />
+          </Field>
+        </div>
         <label className="flex min-h-11 items-center gap-3 rounded-xl border border-(--mws-line) bg-white px-3 py-2.5 text-sm text-(--mws-charcoal)">
           <input type="checkbox" className="h-4 w-4 accent-(--mws-burgundy)" checked={values.needs_assistance} onChange={(event) => setValues({ ...values, needs_assistance: event.target.checked })} />
           <span className="font-medium">Needs Assistance</span>

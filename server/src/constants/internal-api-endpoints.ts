@@ -38,7 +38,7 @@ export const INTERNAL_API_ENDPOINTS: InternalApiEndpointDoc[] = [
     scope: API_SCOPES.STUDENTS_SPECIAL_EDUCATION_READ,
     title: "Special Education students",
     group: "Students",
-    purpose: "Lists active students marked Special Needs with their class and education support summary.",
+    purpose: "Lists active students marked Special Needs with their class, education support summary, birth date, the primary parent's address and phone, and the principal and SE coordinator of the unit.",
     note: "Does not return blood type or general health information.",
   },
   {
@@ -48,7 +48,7 @@ export const INTERNAL_API_ENDPOINTS: InternalApiEndpointDoc[] = [
     title: "Student guardians",
     group: "Students",
     purpose: "Lists the parents and guardians with an email address of active students: name, email, type, and which student.",
-    note: "Does not return phone numbers or addresses.",
+    note: "Does not return addresses. The phone number of the parent (`phone`) is given only when the token also has the students scope.",
   },
   {
     method: "GET",
@@ -72,7 +72,7 @@ export const INTERNAL_API_ENDPOINTS: InternalApiEndpointDoc[] = [
     scope: API_SCOPES.STUDENTS_HEALTH_READ,
     title: "Student health information",
     group: "Students",
-    purpose: "Gives a student's health information and special needs.",
+    purpose: "Gives a student's health information and special needs (every note with its category: health info, dietary habits or special needs, and its status), with the last height and weight and every vaccine with whether the student has had it.",
   },
   {
     method: "GET",
@@ -167,11 +167,19 @@ export const INTERNAL_API_ENDPOINTS: InternalApiEndpointDoc[] = [
   },
   {
     method: "GET",
+    path: "/api/internal/grade-subjects",
+    scope: API_SCOPES.CLASSES_READ,
+    title: "Subjects of each grade",
+    group: "Classes and Teachers",
+    purpose: "Lists the subjects of every grade, each with the pillar of the philosophy of the school it is under. A class has a subject of its grade taught by its subject teacher, or by its homeroom teacher when it has none.",
+  },
+  {
+    method: "GET",
     path: "/api/internal/class-teacher-assignments",
     scope: API_SCOPES.CLASS_TEACHER_ASSIGNMENTS_READ,
     title: "Classes a teacher is assigned to",
     group: "Classes and Teachers",
-    purpose: "Shows which classes a teacher is currently assigned to, as homeroom or subject teacher.",
+    purpose: "Shows which classes a teacher is currently assigned to, as homeroom or subject teacher. A subject teacher row has the subject by `subject_id`, which stays when the subject is renamed, with its name in `subject_name` and the pillar of the philosophy of the school it is under in `subject_pillar` (null while it is not placed).",
   },
   {
     method: "GET",

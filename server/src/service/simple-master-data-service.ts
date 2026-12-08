@@ -62,13 +62,17 @@ export type SimpleMasterDataServiceConfig = {
   referenceChecks: ReferenceCheck[];
   // For lists that other data refers to by a key. The key is made from the name once and never changes.
   keyFrom?: (name: string) => string;
+  // Runs in the transaction of a rename, for what keeps a copy of the name.
+  afterRename?: (tx: Prisma.TransactionClient, entity: SimpleMasterDataEntity, previous: SimpleMasterDataEntity) => Promise<void>;
   hierarchical?: boolean;
+  // The rows have a pillar of the philosophy of the school (subjects).
+  pillared?: boolean;
 };
 
 export function createSimpleMasterDataService(
   config: SimpleMasterDataServiceConfig,
 ) {
-  const { entityLabel, entityType, delegate, referenceChecks, keyFrom, hierarchical = false } = config;
+  const { entityLabel, entityType, delegate, referenceChecks, keyFrom, afterRename, hierarchical = false, pillared = false } = config;
 
   async function requireParent(parentId: string | null | undefined, ownId?: string) {
     if (!hierarchical || parentId === undefined || parentId === null) return;
@@ -148,6 +152,7 @@ export function createSimpleMasterDataService(
               name: createRequest.name,
               ...(key ? { key } : {}),
               ...(hierarchical ? { parent_id: createRequest.parent_id ?? null } : {}),
+              ...(pillared ? { pillar: createRequest.pillar ?? null } : {}),
             },
           });
 
@@ -223,8 +228,10 @@ export function createSimpleMasterDataService(
               ...(hierarchical && updateRequest.parent_id !== undefined
                 ? { parent_id: updateRequest.parent_id }
                 : {}),
+              ...(pillared && updateRequest.pillar !== undefined ? { pillar: updateRequest.pillar } : {}),
             },
           });
+          if (afterRename && updatedEntity.name !== existing.name) await afterRename(tx, updatedEntity, existing);
 
           await AuditService.record(
             {
