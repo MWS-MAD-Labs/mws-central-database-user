@@ -217,6 +217,41 @@ export const applicationAccessApi = {
     return response.data
   },
 
+  async getMentorAssignments(applicationId) {
+    const response = await apiRequest(`${ACCESS}/apps/${applicationId}/mentor-assignments`)
+    return response.data
+  },
+
+  async getMentorAssignmentHistory(applicationId, menteePersonId) {
+    const query = compactSearchParams({ mentee_person_id: menteePersonId }).toString()
+    const response = await apiRequest(`${ACCESS}/apps/${applicationId}/mentor-assignments/history${query ? `?${query}` : ''}`)
+    return response.data
+  },
+
+  async assignMentor(applicationId, payload) {
+    const response = await apiRequest(`${ACCESS}/apps/${applicationId}/mentor-assignments`, {
+      method: 'POST',
+      body: payload,
+    })
+    return response.data
+  },
+
+  async setMentorMentees(applicationId, mentorPersonId, menteePersonIds) {
+    const response = await apiRequest(`${ACCESS}/apps/${applicationId}/mentors/${mentorPersonId}/mentees`, {
+      method: 'PUT',
+      body: { mentee_person_ids: menteePersonIds },
+    })
+    return response.data
+  },
+
+  async endMentorAssignment(applicationId, assignmentId) {
+    const response = await apiRequest(`${ACCESS}/apps/${applicationId}/mentor-assignments/${assignmentId}/end`, {
+      method: 'POST',
+      body: {},
+    })
+    return response.data
+  },
+
   async replaceUnitAssignments(applicationId, payload) {
     const response = await apiRequest(`${ACCESS}/apps/${applicationId}/unit-assignments`, {
       method: 'PUT',

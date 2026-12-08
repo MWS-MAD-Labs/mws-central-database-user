@@ -7,8 +7,18 @@ import { ApplicationAccessService, ApplicationEntitlementService } from "../../s
 import type { ApiClientVariables } from "../../type/hono-context";
 import { getAuditRequestContext } from "../../utils/audit-request-context";
 import { ApplicationUnitAssignmentService } from "../../service/application-unit-assignment-service";
+import { ApplicationMentorAssignmentService } from "../../service/application-mentor-assignment-service";
 
 export class ApplicationEntitlementApiController {
+  static async mentorAssignments(c: Context<{ Variables: ApiClientVariables }>) {
+    const applicationId = await resolveApplicationId(c.var.clientId, c.req.query("application_id"));
+    const assignments = await ApplicationMentorAssignmentService.listEffective(applicationId, {
+      mentor_person_id: c.req.query("mentor_person_id") || undefined,
+      mentee_person_id: c.req.query("mentee_person_id") || undefined,
+    });
+    return c.json({ data: { application_id: applicationId, assignments } });
+  }
+
   static async unitAssignments(c: Context<{ Variables: ApiClientVariables }>) {
     const applicationId = await resolveApplicationId(c.var.clientId, c.req.query("application_id"));
     const { assignments, managedSets } = await ApplicationUnitAssignmentService.listActive(applicationId);

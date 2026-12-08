@@ -365,6 +365,8 @@ enum AuditAction {
   API_TOKEN_UPDATE_SCOPES
   APPLICATION_ENTITLEMENT_GRANT
   APPLICATION_ENTITLEMENT_UPDATE
+  APPLICATION_MENTOR_ASSIGN
+  APPLICATION_MENTOR_END
   APPLICATION_ENTITLEMENT_REVOKE
   APPLICATION_ENTITLEMENT_DELETE
   APPLICATION_CREATE
@@ -778,6 +780,8 @@ model Person {
 
   application_entitlements ApplicationEntitlement[]
   application_unit_assignments ApplicationUnitAssignment[]
+  mentor_assignments_as_mentee ApplicationMentorAssignment[] @relation("MentorAssignmentMentee")
+  mentor_assignments_as_mentor ApplicationMentorAssignment[] @relation("MentorAssignmentMentor")
 
   @@map("persons")
 }
@@ -1812,6 +1816,29 @@ model ApplicationUnitAssignment {
   @@unique([application_id, person_id, unit_id, permission_key])
   @@index([application_id, unit_id, permission_key])
   @@map("application_unit_assignments")
+}
+
+// One staff member mentors another inside one application (MyIDP today).
+// Rows are never deleted: replacing or ending a mentor closes the row with
+// ended_at, so the history stays. A partial unique index in the migration
+// keeps at most one open row per application and mentee.
+model ApplicationMentorAssignment {
+  id                String    @id @default(cuid())
+  application_id    String
+  mentee_person_id  String
+  mentee            Person    @relation("MentorAssignmentMentee", fields: [mentee_person_id], references: [id], onDelete: Restrict)
+  mentor_person_id  String
+  mentor            Person    @relation("MentorAssignmentMentor", fields: [mentor_person_id], references: [id], onDelete: Restrict)
+  started_at        DateTime  @default(now())
+  ended_at          DateTime?
+  assigned_by_id    String?
+  ended_by_id       String?
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @updatedAt
+
+  @@index([application_id, mentee_person_id])
+  @@index([application_id, mentor_person_id])
+  @@map("application_mentor_assignments")
 }
 
 // Marks one unit role as explicitly managed, including when it has no assignees.

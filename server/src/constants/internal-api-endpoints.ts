@@ -275,6 +275,15 @@ export const INTERNAL_API_ENDPOINTS: InternalApiEndpointDoc[] = [
     note: "Leave out application_id, or write me, to mean the application this token was made for.",
   },
   {
+    method: "GET",
+    path: "/api/internal/application-entitlements/mentor-assignments?application_id={application_id}&mentor_person_id={person_id}&mentee_person_id={person_id}",
+    scope: API_SCOPES.APPLICATION_ENTITLEMENTS_READ,
+    title: "Application mentor assignments",
+    group: "Application Access",
+    purpose: "Lists the active mentor of each staff member in an application. Pairs where either person is no longer active staff are left out.",
+    note: "Leave out application_id, or write me, to mean the application this token was made for. mentor_person_id and mentee_person_id are optional filters.",
+  },
+  {
     method: "PUT",
     path: "/api/internal/application-permissions/{application_id}",
     scope: API_SCOPES.APPLICATION_PERMISSIONS_WRITE,

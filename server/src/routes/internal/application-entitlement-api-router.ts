@@ -39,6 +39,12 @@ applicationEntitlementApiRouter.get(
 );
 
 applicationEntitlementApiRouter.get(
+  "/mentor-assignments",
+  requireScope(API_SCOPES.APPLICATION_ENTITLEMENTS_READ),
+  (c) => ApplicationEntitlementApiController.mentorAssignments(c),
+);
+
+applicationEntitlementApiRouter.get(
   "/applications",
   requireScope(API_SCOPES.APPLICATION_ENTITLEMENTS_READ),
   (c) => ApplicationEntitlementApiController.applications(c),

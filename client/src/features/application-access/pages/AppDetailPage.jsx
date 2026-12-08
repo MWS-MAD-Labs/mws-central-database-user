@@ -36,6 +36,10 @@ import { appHomeUrl, sameParentDomain } from "../utils/sessionDomain.js";
 import { computeDateRange } from "../../../lib/dateRange.js";
 import { canManageApplications } from "../utils/canManageApplications.js";
 import { DepartmentAssignmentsTab } from "../components/DepartmentAssignmentsTab.jsx";
+import { MentorAssignmentsTab } from "../components/MentorAssignmentsTab.jsx";
+
+// Mentor assignments are a MyIDP feature only.
+const MENTOR_APPLICATION_IDS = ["idp"];
 
 const CARD_STATUS_LABEL = { active: "Active", maintenance: "Maintenance", coming_soon: "Coming Soon", new: "New" };
 
@@ -157,6 +161,7 @@ export function AppDetailPage() {
   const tabs = [
     { id: "access", label: "Access" },
     ...(hasUnitAssignments ? [{ id: "department-assignments", label: "Department Assignments" }] : []),
+    ...(MENTOR_APPLICATION_IDS.includes(applicationId) ? [{ id: "mentor-assignments", label: "Mentor Assignments" }] : []),
     { id: "roles", label: "Roles" },
     ...(link ? [] : [{ id: "permissions", label: "Permissions" }]),
     ...(unfinished ? [] : [{ id: "overview", label: "Overview" }]),
@@ -316,7 +321,9 @@ export function AppDetailPage() {
 
       <Tabs label="Application" tabs={tabs} active={active} onChange={(id) => setParams({ tab: id })} />
 
-      {active === "access" || active === "roles" || active === "permissions" || active === "department-assignments" ? (
+      {active === "mentor-assignments" ? (
+        <MentorAssignmentsTab applicationId={applicationId} retired={retired} />
+      ) : active === "access" || active === "roles" || active === "permissions" || active === "department-assignments" ? (
         <>
           {active === "access" ? (
             <Stats
