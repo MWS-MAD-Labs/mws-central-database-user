@@ -184,7 +184,7 @@ describe("academic semesters", () => {
     expect(await prismaClient.academicSemester.count({ where: { academic_year_id: id } })).toBe(0);
   });
 
-  it("is read by an application with the class scope, for the active year only", async () => {
+  it("is read by an application with the class scope, including upcoming years", async () => {
     const { accessToken } = await AdminUserTest.createSuperAdmin();
     const year = await makeYear();
     await prismaClient.academicSemester.createMany({
@@ -196,11 +196,12 @@ describe("academic semesters", () => {
     const { token } = await ApiClientTest.createWithToken({ scopeNames: ["classes:read"] });
     const headers = { Authorization: `Bearer ${token}` };
     const upcoming = await (await TestRequest.get("/api/internal/academic-years", undefined, headers)).json();
-    expect(upcoming.data.some((row: { academic_year: string }) => row.academic_year === YEAR_NAME)).toBe(false);
+    expect(upcoming.data.some((row: { academic_year: string }) => row.academic_year === YEAR_NAME)).toBe(true);
 
     const active = await prismaClient.academicYear.findFirst({ where: { status: AcademicYearStatus.ACTIVE } });
-    if (active) return;
-    await prismaClient.academicYear.update({ where: { id: year.id }, data: { status: AcademicYearStatus.ACTIVE } });
+    if (!active) {
+      await prismaClient.academicYear.update({ where: { id: year.id }, data: { status: AcademicYearStatus.ACTIVE } });
+    }
     const body = await (await TestRequest.get("/api/internal/academic-years", undefined, headers)).json();
     const row = body.data.find((item: { academic_year: string }) => item.academic_year === YEAR_NAME);
     expect(row.semesters.map((item: { name: string }) => item.name)).toEqual(["Semester 1", "Semester 2"]);
