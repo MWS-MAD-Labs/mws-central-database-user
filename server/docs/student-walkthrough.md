@@ -586,6 +586,17 @@ calls, same CSRF reason as Employee section 5. Database Admin gets
 `403 "Forbidden: Only Super Admin can restore student data"` if they try
 either endpoint.
 
+The detail endpoint does not serve an archived student. A Super Admin gets
+`410 "Student is archived"`, which is how the admin screen knows to offer
+Restore. Any other admin gets the usual `404 "Student not found"`. Try it while
+the student is in the trash bin:
+
+```sh
+curl -s -w "\n%{http_code}\n" "$BASE/api/admin/students/$STUDENT_ID" \
+  -H "Cookie: access_token=$ADMIN_TOKEN"
+# -> {"errors":"Student is archived"} 410
+```
+
 Every child resource (parents, consents, health data, PC activities,
 enrollments) has its own independent soft-delete/restore, following the
 same pattern. `bun test` for each of them covers the "already deleted" /

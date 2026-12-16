@@ -15,6 +15,9 @@ import { SearchBox } from "../../master-data/components/SearchBox.jsx";
 import { defaultPaging } from "../../master-data/utils/params.js";
 import { gradesApi } from "../api/academicApi.js";
 import { GradeDialog } from "./GradeDialog.jsx";
+import { GradeSubjectsDialog } from "./GradeSubjectsDialog.jsx";
+import { subjectsApi } from "../../master-data/api/masterDataApi.js";
+import { ListPopover } from "../../../components/ui/ListPopover.jsx";
 import { FilterResetButton } from "../../../components/ui/FilterResetButton.jsx";
 
 export function GradesPanel() {
@@ -33,6 +36,23 @@ export function GradesPanel() {
   const gradesQuery = useQuery({
     queryKey: ["grades", params],
     queryFn: () => gradesApi.list(params),
+  });
+
+  // Names of the subjects, to show a grade's subjects by name from the ids it carries.
+  const subjectsQuery = useQuery({
+    queryKey: ["subjects", "options"],
+    queryFn: () => subjectsApi.list({ size: 100 }),
+    staleTime: 60_000,
+  });
+  const subjectNames = new Map((subjectsQuery.data?.data ?? []).map((subject) => [subject.id, subject.name]));
+
+  const subjectsMutation = useMutation({
+    meta: { successMessage: "Grade subjects updated." },
+    mutationFn: ({ id, subjectIds }) => gradesApi.setSubjects(id, subjectIds),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["grades"] });
+      setDialog(null);
+    },
   });
 
   const createMutation = useMutation({
@@ -134,6 +154,7 @@ export function GradesPanel() {
               onSort={resetPageAndUpdate}
             />
             <th className="px-4 py-3">Typical Age</th>
+            <th className="px-4 py-3">Subjects</th>
             <HeaderCell
               label="Created"
               column="created_at"
@@ -147,7 +168,7 @@ export function GradesPanel() {
           <LoadingRows
             isLoading={gradesQuery.isLoading}
             isEmpty={(gradesQuery.data?.data || []).length === 0}
-            colSpan={5}
+            colSpan={6}
             label="grades"
           />
           {!gradesQuery.isLoading
@@ -163,6 +184,20 @@ export function GradesPanel() {
                   <td className="px-4 py-3 text-(--mws-muted)">
                     {grade.typical_age ?? '-'}
                   </td>
+                  <td className="px-4 py-3">
+                    {(grade.subject_ids ?? []).length === 0 ? (
+                      <span className="text-(--mws-muted)">-</span>
+                    ) : (
+                      <ListPopover
+                        label={`${grade.subject_ids.length} Subjects`}
+                        count={grade.subject_ids.length}
+                        dialogLabel={`Subjects of ${grade.name}`}
+                        icon={false}
+                        mono={false}
+                        groups={[{ items: grade.subject_ids.map((id) => subjectNames.get(id) ?? id).sort((a, b) => a.localeCompare(b)) }]}
+                      />
+                    )}
+                  </td>
                   <td className="px-4 py-3">{formatDate(grade.created_at)}</td>
                   <td className="px-4 py-3">
                     <RowActions
@@ -173,6 +208,7 @@ export function GradesPanel() {
                           ? "This grade still has classes or students referencing it. Reassign or remove those first."
                           : undefined
                       }
+                      onManageSubjects={() => setDialog({ mode: "subjects", record: grade })}
                       onEdit={() => setDialog({ mode: "edit", record: grade })}
                       onDelete={() => handleDelete(grade)}
                     />
@@ -192,7 +228,16 @@ export function GradesPanel() {
         onPageSizeChange={(size) => updateParams({ page: 1, size })}
       />
 
-      {dialog ? (
+      {dialog?.mode === "subjects" ? (
+        <GradeSubjectsDialog
+          grade={dialog.record}
+          isSubmitting={subjectsMutation.isPending}
+          onClose={() => setDialog(null)}
+          onSubmit={(subjectIds) => subjectsMutation.mutate({ id: dialog.record.id, subjectIds })}
+        />
+      ) : null}
+
+      {dialog && dialog.mode !== "subjects" ? (
         <GradeDialog
           dialog={dialog}
           isSubmitting={createMutation.isPending || updateMutation.isPending}

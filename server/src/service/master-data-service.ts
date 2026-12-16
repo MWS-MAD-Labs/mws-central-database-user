@@ -1,11 +1,13 @@
 import { prismaClient } from "../lib/prisma";
 import { slugifyApplicationId } from "../utils/application-id";
+import { subjectKey } from "../utils/subject-key";
 import { createSimpleMasterDataService, type SimpleMasterDataDelegate } from "./simple-master-data-service";
 
 export const UnitService = createSimpleMasterDataService({
   entityLabel: "unit",
   entityType: "MasterUnit",
   delegate: (client) => client.masterUnit,
+  hierarchical: true,
   referenceChecks: [
     {
       label: "employee(s)",
@@ -18,6 +20,14 @@ export const UnitService = createSimpleMasterDataService({
     {
       label: "grade(s)",
       count: (id) => prismaClient.grade.count({ where: { unit_id: id } }),
+    },
+    {
+      label: "application access row(s) managing it",
+      count: (id) => prismaClient.applicationEntitlement.count({ where: { scope_unit_ids: { has: id } } }),
+    },
+    {
+      label: "child unit(s)",
+      count: (id) => prismaClient.masterUnit.count({ where: { parent_id: id } }),
     },
   ],
 });
@@ -48,6 +58,25 @@ export const MajorService = createSimpleMasterDataService({
   entityType: "MasterMajor",
   delegate: (client) => client.masterMajor,
   referenceChecks: [],
+});
+
+// A subject taught in classes. Teacher assignments point at a row by id, so a rename is seen by everyone who reads the assignments as the same
+// subject renamed. The assignments keep a copy of the name, which a rename refreshes in the same transaction. A subject in use cannot be deleted.
+export const SubjectService = createSimpleMasterDataService({
+  entityLabel: "subject",
+  entityType: "MasterSubject",
+  delegate: (client) => client.masterSubject as unknown as SimpleMasterDataDelegate,
+  keyFrom: subjectKey,
+  pillared: true,
+  referenceChecks: [
+    {
+      label: "class teacher assignment(s)",
+      count: (id) => prismaClient.classTeacherAssignment.count({ where: { subject_id: id } }),
+    },
+  ],
+  afterRename: async (tx, entity) => {
+    await tx.classTeacherAssignment.updateMany({ where: { subject_id: entity.id }, data: { subject: entity.name } });
+  },
 });
 
 // What kind of tool an application is, and which product space it belongs to. Applications refer to a row by

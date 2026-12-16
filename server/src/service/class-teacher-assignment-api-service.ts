@@ -28,6 +28,7 @@ const ASSIGNMENT_INCLUDE = {
     include: { person: true, unit: true, job_position: true },
   },
   intern: { include: { unit: true, job_position: true } },
+  master_subject: { select: { pillar: true } },
 } as const;
 
 export class ClassTeacherAssignmentApiService {

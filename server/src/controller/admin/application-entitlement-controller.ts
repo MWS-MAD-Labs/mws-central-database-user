@@ -18,6 +18,7 @@ import type {
   UpdateApplicationRoleRequest,
 } from "../../model/application-entitlement-model";
 import { ApplicationPermissionService } from "../../service/application-permission-service";
+import { ApplicationMentorAssignmentService } from "../../service/application-mentor-assignment-service";
 import { ResponseError } from "../../error/response-error";
 import { Validation } from "../../validation/validation";
 import { addressProblem } from "../../utils/application-id";
@@ -32,6 +33,7 @@ import {
 import type { AdminVariables } from "../../type/hono-context";
 import { getAuditRequestContext } from "../../utils/audit-request-context";
 import { getIntegrationEnvironment } from "../../utils/integration-environment";
+import { ApplicationUnitAssignmentService } from "../../service/application-unit-assignment-service";
 
 // "a,b,c" in a query string becomes ["a", "b", "c"].
 function listQuery(value: string | undefined): string[] | undefined {
@@ -267,6 +269,66 @@ export class ApplicationAccessRuleController {
 }
 
 export class ApplicationAccessController {
+  static async mentorAssignments(c: Context<{ Variables: AdminVariables }>) {
+    return c.json({ data: await ApplicationMentorAssignmentService.list(c.var.admin, requireApplicationId(c)) });
+  }
+
+  static async mentorAssignmentHistory(c: Context<{ Variables: AdminVariables }>) {
+    return c.json({
+      data: await ApplicationMentorAssignmentService.history(
+        c.var.admin,
+        requireApplicationId(c),
+        c.req.query("mentee_person_id") || undefined,
+      ),
+    });
+  }
+
+  static async assignMentor(c: Context<{ Variables: AdminVariables }>) {
+    const body = (await c.req.json()) as { mentee_person_id: string; mentor_person_id: string };
+    return c.json({
+      data: await ApplicationMentorAssignmentService.assign(c.var.admin, requireApplicationId(c), body, getAuditRequestContext(c)),
+    });
+  }
+
+  static async setMentorMentees(c: Context<{ Variables: AdminVariables }>) {
+    const mentorId = c.req.param("mentorPersonId");
+    if (!mentorId) throw new ResponseError(400, "Mentor ID is required");
+    const body = (await c.req.json()) as { mentee_person_ids: string[] };
+    return c.json({
+      data: await ApplicationMentorAssignmentService.setMentees(c.var.admin, requireApplicationId(c), mentorId, body, getAuditRequestContext(c)),
+    });
+  }
+
+  static async endMentorAssignment(c: Context<{ Variables: AdminVariables }>) {
+    const id = c.req.param("assignmentId");
+    if (!id) throw new ResponseError(400, "Assignment ID is required");
+    return c.json({
+      data: await ApplicationMentorAssignmentService.end(c.var.admin, requireApplicationId(c), id, getAuditRequestContext(c)),
+    });
+  }
+
+  static async unitAssignments(c: Context<{ Variables: AdminVariables }>) {
+    return c.json({
+      data: await ApplicationUnitAssignmentService.list(c.var.admin, requireApplicationId(c)),
+    });
+  }
+
+  static async replaceUnitAssignments(c: Context<{ Variables: AdminVariables }>) {
+    const body = (await c.req.json()) as {
+      unit_id: string;
+      permission_key: string;
+      person_ids: string[];
+    };
+    return c.json({
+      data: await ApplicationUnitAssignmentService.replace(
+        c.var.admin,
+        requireApplicationId(c),
+        body,
+        getAuditRequestContext(c),
+      ),
+    });
+  }
+
   static async context(c: Context<{ Variables: AdminVariables }>) {
     if (c.var.admin.role !== "SUPER_ADMIN") {
       throw new ResponseError(403, "Forbidden: Only Super Admin can manage applications");

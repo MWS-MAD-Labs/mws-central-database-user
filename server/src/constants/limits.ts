@@ -3,6 +3,11 @@
 export const LIMITS = {
   // Unit, building, education, job position, job level and PC activity names.
   MASTER_NAME_MAX: 50,
+  // A height in centimetres and a weight in kilograms that a child or a teen can have; the same in the form of the admin.
+  HEIGHT_CM_MIN: 30,
+  HEIGHT_CM_MAX: 250,
+  WEIGHT_KG_MIN: 2,
+  WEIGHT_KG_MAX: 250,
   GRADE_NAME_MAX: 30,
   CLASS_NAME_MAX: 30,
   APPLICATION_DESCRIPTION_MAX: 100,
@@ -16,6 +21,7 @@ export const LIMITS = {
   GRADE_LEVEL_MAX: 20,
   GRADE_AGE_MIN: 3,
   GRADE_AGE_MAX: 30,
+  GRADE_SUBJECTS_MAX: 60,
   // Academic years: the year the name starts with, and the years the dates may fall in.
   ACADEMIC_YEAR_MIN: 2000,
   ACADEMIC_YEAR_MAX: 2100,

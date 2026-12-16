@@ -1246,6 +1246,7 @@ export function ClassDetailPage() {
                           <StudentEnrollmentActions
                             enrollment={enrollment}
                             isPlaceholder={isClassPlaceholder}
+                            onView={() => navigate(`/students/${enrollment.student.id}`)}
                             onPromote={() => setBulkDialog({ mode: "bulk-promote", records: [enrollment] })}
                             onTransfer={() => setBulkDialog({ mode: "bulk-transfer", records: [enrollment] })}
                             onClose={() => setBulkDialog({ mode: "bulk-close", records: [enrollment] })}
@@ -1389,6 +1390,7 @@ export function ClassDetailPage() {
 function StudentEnrollmentActions({
   enrollment,
   isPlaceholder,
+  onView,
   onPromote,
   onTransfer,
   onClose,
@@ -1400,6 +1402,9 @@ function StudentEnrollmentActions({
     <ActionsMenu label={`Actions for ${enrollment.student.full_name}`}>
       {(closeMenu) => (
         <>
+          <ActionsMenuItem onClick={() => { closeMenu(); onView(); }}>
+            View student
+          </ActionsMenuItem>
           {isPlaceholder ? (
             <ActionsMenuItem onClick={() => { closeMenu(); onFixClass(); }}>
               Fix Class

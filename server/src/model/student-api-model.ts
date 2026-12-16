@@ -1,6 +1,7 @@
 import type {
   AcademicYear,
   BloodType,
+  VaccineType,
   Class,
   ClassTeacherAssignment,
   ClassTeacherRole,
@@ -111,10 +112,19 @@ export type SpecialEducationStudentResponse = {
   need_types: SpecialNeedType[];
   learning_support_summary: string | null;
   accommodations: string | null;
+  // What the IEP shows about the student. Address and phone are the primary parent's.
+  birth_date: string;
+  address: string | null;
+  phone: string | null;
+  // The people of the unit that sign an IEP; null when the unit has no one in that position.
+  team: { principal: IepTeamPerson | null; se_head: IepTeamPerson | null };
   updated_at: string;
 };
 
-// A parent or guardian a Central student has an email for. Phone and address stay in Central.
+export type IepTeamPerson = { person_id: string; full_name: string };
+
+// A parent or guardian a Central student has an email for. The address stays in Central, and so does the phone unless the client also holds the student
+// scope: then `phone` is the number of the parent (null when there is none).
 export type GuardianContactResponse = {
   id: string;
   student_id: string;
@@ -122,6 +132,7 @@ export type GuardianContactResponse = {
   email: string;
   type: ParentType;
   is_primary: boolean;
+  phone?: string | null;
 };
 
 export type StudentListPerson = StudentLookupPerson & {
@@ -204,6 +215,11 @@ export function toStudentAcademicHistoryEntry(
 export type StudentHealthResponse = {
   blood_type: BloodType | null;
   needs_assistance: boolean;
+  // The last measure, or null before it is taken.
+  height_cm: number | null;
+  weight_kg: number | null;
+  // Every vaccine the school asks for, with whether the student has had it.
+  vaccines: Array<{ vaccine_type: VaccineType; received: boolean }>;
   notes: Array<{
     category: string;
     description: string;

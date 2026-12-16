@@ -40,6 +40,20 @@ describe("Health Note", () => {
   });
 
   describe("POST /api/admin/students/:id/health-notes", () => {
+    it("takes a dietary habits note, listed apart from the health info ones", async () => {
+      const { accessToken } = await AdminUserTest.createSuperAdmin();
+      const base = `/api/admin/students/${studentId}/health-notes`;
+      await TestRequest.post(base, { category: "HEALTH_INFO", description: "Wears glasses" }, accessToken);
+      const created = await TestRequest.post(base, { category: "DIETARY_HABITS", description: "Brings snacks only" }, accessToken);
+      expect(created.status).toBe(200);
+      expect((await created.json()).data.category).toBe("DIETARY_HABITS");
+
+      const diet = await (await TestRequest.get(`${base}?category=DIETARY_HABITS`, accessToken)).json();
+      expect(diet.data.map((note: { description: string }) => note.description)).toEqual(["Brings snacks only"]);
+      const info = await (await TestRequest.get(`${base}?category=HEALTH_INFO`, accessToken)).json();
+      expect(info.data.map((note: { description: string }) => note.description)).toEqual(["Wears glasses"]);
+    });
+
     it("should create a health note as SUPER_ADMIN", async () => {
       const { accessToken } = await AdminUserTest.createSuperAdmin();
 

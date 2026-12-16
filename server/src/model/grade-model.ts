@@ -24,6 +24,11 @@ export type UpdateGradeRequest = {
   typical_age?: number | null;
 };
 
+export type SetGradeSubjectsRequest = {
+  id: string;
+  subject_ids: string[];
+};
+
 export type GetGradeRequest = {
   id: string;
 };
@@ -47,13 +52,15 @@ export type GradeResponse = {
   unit_id: string;
   unit_name: string;
   typical_age: number | null;
+  // The subjects of the grade, by id, for the form that sets them.
+  subject_ids: string[];
   // Any class or student referencing this grade blocks deletion.
   has_dependents: boolean;
   created_at: string;
 };
 
 export function toGradeResponse(
-  grade: Grade & { unit: MasterUnit },
+  grade: Grade & { unit: MasterUnit; subjects?: { subject_id: string }[] },
   hasDependents = false,
 ): GradeResponse {
   return {
@@ -63,6 +70,7 @@ export function toGradeResponse(
     unit_id: grade.unit_id,
     unit_name: grade.unit.name,
     typical_age: grade.typical_age,
+    subject_ids: (grade.subjects ?? []).map((row) => row.subject_id).sort(),
     has_dependents: hasDependents,
     created_at: grade.created_at.toISOString(),
   };

@@ -43,6 +43,25 @@ export class GradeController {
     return c.json({ data: response });
   }
 
+  static async setSubjects(c: Context<{ Variables: AdminVariables }>) {
+    const admin = c.var.admin;
+    const id = c.req.param("id");
+
+    if (!id) {
+      throw new ResponseError(400, "Grade ID is required in parameter");
+    }
+
+    const request = (await c.req.json()) as { subject_ids: string[] };
+
+    const response = await GradeService.setSubjects(
+      admin,
+      { ...request, id },
+      getAuditRequestContext(c),
+    );
+
+    return c.json({ data: response });
+  }
+
   static async remove(c: Context<{ Variables: AdminVariables }>) {
     const admin = c.var.admin;
     const id = c.req.param("id");
