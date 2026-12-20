@@ -52,7 +52,7 @@ describe("POST /api/auth/google", () => {
       google_id: "google-12345",
       email: "test_superadmin@millennia21.id",
       name: "Test Super Admin",
-      avatar_url: "https://avatar.com/123",
+      avatar_url: "",
     });
 
     const response = await TestRequest.post("/api/auth/google", {
@@ -324,7 +324,7 @@ describe("POST /api/auth/google", () => {
       google_id: "google-12345",
       email: "test_superadmin@millennia21.id",
       name: "Test Super Admin",
-      avatar_url: "https://avatar.com/123",
+      avatar_url: "",
     });
 
     const response = await TestRequest.post("/api/auth/google", {

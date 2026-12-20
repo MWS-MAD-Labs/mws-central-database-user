@@ -1223,7 +1223,14 @@ describe("managed application profiles", () => {
       include: { scopes: { include: { scope: true } } },
     });
     expect(after.name).toBe("Exima Edited");
-    expect(after.scopes.map(({ scope }) => scope.name)).toEqual([READ_SCOPE]);
+    expect(after.scopes.map(({ scope }) => scope.name).sort()).toEqual(
+      [
+        READ_SCOPE,
+        API_SCOPES.INTERNS_READ,
+        API_SCOPES.APPLICATION_ENTITLEMENTS_READ,
+        API_SCOPES.APPLICATION_PERMISSIONS_WRITE,
+      ].sort(),
+    );
 
     // Restore the built-in bundle so other suites see the canonical profile.
     await prismaClient.applicationIntegrationProfileScope.deleteMany({
