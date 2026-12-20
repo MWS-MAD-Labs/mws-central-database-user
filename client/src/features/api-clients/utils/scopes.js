@@ -74,6 +74,21 @@ const SCOPE_INFO = {
     title: "View which students a support teacher looks after",
     description: "Students assigned to a special education or support teacher.",
   },
+  "pc_activity_rooms:read": {
+    group: "Passion Connection",
+    title: "View Passion Connection activity rooms",
+    description: "Activity rooms and their assigned mentors.",
+  },
+  "pc_assignments:read": {
+    group: "Passion Connection",
+    title: "View Passion Connection student placements",
+    description: "Students' Passion Connection room and mentor placements.",
+  },
+  "iep_catalog:read": {
+    group: "Student Support",
+    title: "View the IEP catalog",
+    description: "Active Individual Education Plan options maintained in Central.",
+  },
   "application_entitlements:read": {
     group: "Application Access",
     title: "View who may use an application",
@@ -92,6 +107,8 @@ export const SCOPE_GROUP_ORDER = [
   "Interns",
   "Students",
   "Classes and Teachers",
+  "Passion Connection",
+  "Student Support",
   "Application Access",
   "Other",
 ];
