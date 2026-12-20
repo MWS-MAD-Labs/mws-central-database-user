@@ -1,4 +1,4 @@
-import type { ReportPillar } from "../generated/prisma/client";
+import type { ReportPillar, SubjectReligionCoverageMode } from "../generated/prisma/client";
 import type { AuditValue } from "./audit-log-model";
 
 export type SimpleMasterDataEntity = {
@@ -7,6 +7,9 @@ export type SimpleMasterDataEntity = {
   parent_id?: string | null;
   // Only the subjects have one.
   pillar?: ReportPillar | null;
+  is_religion_subject?: boolean;
+  religion_coverage_mode?: SubjectReligionCoverageMode;
+  religion_codes?: string[];
   // Only lists whose rows are referred to by a fixed key have one.
   key?: string | null;
   created_at: Date;
@@ -21,6 +24,9 @@ export type CreateSimpleMasterDataRequest = {
   name: string;
   parent_id?: string | null;
   pillar?: ReportPillar | null;
+  is_religion_subject?: boolean;
+  religion_coverage_mode?: SubjectReligionCoverageMode;
+  religion_codes?: string[];
 };
 
 export type UpdateSimpleMasterDataRequest = {
@@ -28,6 +34,9 @@ export type UpdateSimpleMasterDataRequest = {
   name?: string;
   parent_id?: string | null;
   pillar?: ReportPillar | null;
+  is_religion_subject?: boolean;
+  religion_coverage_mode?: SubjectReligionCoverageMode;
+  religion_codes?: string[];
 };
 
 export type GetSimpleMasterDataRequest = {
@@ -52,6 +61,9 @@ export type SimpleMasterDataResponse = {
   name: string;
   parent_id?: string | null;
   pillar?: ReportPillar | null;
+  is_religion_subject?: boolean;
+  religion_coverage_mode?: SubjectReligionCoverageMode;
+  religion_codes?: string[];
   created_at: string;
   updated_at: string;
 };
@@ -65,6 +77,9 @@ export function toSimpleMasterDataResponse(
     name: entity.name,
     ...(entity.parent_id !== undefined ? { parent_id: entity.parent_id } : {}),
     ...(entity.pillar !== undefined ? { pillar: entity.pillar } : {}),
+    ...(entity.is_religion_subject !== undefined ? { is_religion_subject: entity.is_religion_subject } : {}),
+    ...(entity.religion_coverage_mode !== undefined ? { religion_coverage_mode: entity.religion_coverage_mode } : {}),
+    ...(entity.religion_codes !== undefined ? { religion_codes: entity.religion_codes } : {}),
     created_at: entity.created_at.toISOString(),
     updated_at: entity.updated_at.toISOString(),
   };
@@ -78,5 +93,8 @@ export function toSimpleMasterDataAuditSnapshot(
     ...(entity.key ? { key: entity.key } : {}),
     ...(entity.parent_id !== undefined ? { parent_id: entity.parent_id } : {}),
     ...(entity.pillar !== undefined ? { pillar: entity.pillar } : {}),
+    ...(entity.is_religion_subject !== undefined ? { is_religion_subject: entity.is_religion_subject } : {}),
+    ...(entity.religion_coverage_mode !== undefined ? { religion_coverage_mode: entity.religion_coverage_mode } : {}),
+    ...(entity.religion_codes !== undefined ? { religion_codes: entity.religion_codes } : {}),
   };
 }

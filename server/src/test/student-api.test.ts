@@ -572,6 +572,7 @@ describe("Student internal API", () => {
       expect(response.status).toBe(200);
       expect(body.data.blood_type).toBe("AB");
       expect(body.data.needs_assistance).toBe(true);
+      expect(body.data.bmi).toBeNull();
       expect(body.data.notes.length).toBe(1);
       expect(body.data.notes[0].description).toBe("Peanut allergy");
 
@@ -602,7 +603,7 @@ describe("Student internal API", () => {
       const body = await response.json();
 
       expect(response.status).toBe(200);
-      expect(body.data).toMatchObject({ height_cm: 153.5, weight_kg: 57 });
+      expect(body.data).toMatchObject({ height_cm: 153.5, weight_kg: 57, bmi: 24.2 });
       expect(body.data.vaccines).toHaveLength(8);
       expect(body.data.vaccines.find((row: { vaccine_type: string }) => row.vaccine_type === "POLIO")).toEqual({ vaccine_type: "POLIO", received: true });
       expect(body.data.vaccines.find((row: { vaccine_type: string }) => row.vaccine_type === "BCG").received).toBe(false);

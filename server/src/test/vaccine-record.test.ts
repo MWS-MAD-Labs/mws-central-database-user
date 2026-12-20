@@ -308,6 +308,21 @@ describe("Vaccine Record", () => {
       expect(body.data.received).toBe(true);
     });
 
+    it("should allow clearing a vaccine date", async () => {
+      const { accessToken } = await AdminUserTest.createSuperAdmin();
+      const record = await VaccineRecordTest.create({ studentId, date: new Date() });
+
+      const response = await TestRequest.patch(
+        `/api/admin/students/${studentId}/vaccine-records/${record.id}`,
+        { date: null },
+        accessToken,
+      );
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(body.data.date).toBeNull();
+    });
+
     it("should reject (403) for VIEWER", async () => {
       const { accessToken } = await AdminUserTest.createViewer();
       const record = await VaccineRecordTest.create({ studentId });

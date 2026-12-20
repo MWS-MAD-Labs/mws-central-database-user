@@ -14,6 +14,7 @@ import {
 } from "../generated/prisma/client";
 import { API_SCOPES } from "../constants/api-scopes";
 import { prismaClient } from "../lib/prisma";
+import { LIMITS } from "../constants/limits";
 import { IEP_TEAM_POSITIONS } from "../constants/iep-team-positions";
 import { ResponseError } from "../error/response-error";
 import type { AuditRequestContext } from "../model/audit-log-model";
@@ -48,8 +49,31 @@ import { resolveStudentPhotoUrl } from "./student-photo-service";
 import { StudentApiValidation } from "../validation/student-api-validation";
 import { Validation } from "../validation/validation";
 import { withLookupCache } from "../lib/lookup-cache";
+import { canonicalReligionCode } from "../utils/religion-code";
 
 export class StudentApiService {
+  private static bmi(heightCm: number | null, weightKg: number | null): number | null {
+    if (!heightCm || !weightKg) return null;
+    return Math.round((weightKg / (heightCm / 100) ** 2) * 10) / 10;
+  }
+
+  private static async religionNamesFor(
+    persons: Pick<StudentLookupPerson, "religion" | "religion_other">[],
+  ): Promise<Map<string, string>> {
+    const codes = [
+      ...new Set(
+        persons.map((person) => canonicalReligionCode(person.religion, person.religion_other)),
+      ),
+    ];
+    if (codes.length === 0) return new Map();
+
+    const religions = await prismaClient.masterReligion.findMany({
+      where: { code: { in: codes } },
+      select: { code: true, name: true },
+    });
+    return new Map(religions.map((religion) => [religion.code, religion.name]));
+  }
+
   static async listSpecialEducation(
     _client: ApiClientVariables,
     request: StudentListRequest,
@@ -270,7 +294,9 @@ export class StudentApiService {
       throw new ResponseError(404, "Student not found");
     }
 
-    return toStudentLookupResponse(person);
+    const religionNames = await StudentApiService.religionNamesFor([person]);
+    const religionCode = canonicalReligionCode(person.religion, person.religion_other);
+    return toStudentLookupResponse(person, religionNames.get(religionCode));
   }
 
   static async list(
@@ -334,9 +360,18 @@ export class StudentApiService {
               },
             },
           })
-          .then((persons) =>
-            (persons as StudentListPerson[]).map(toStudentListItem),
-          ),
+          .then(async (persons) => {
+            const studentPersons = persons as StudentListPerson[];
+            const religionNames = await StudentApiService.religionNamesFor(studentPersons);
+            return studentPersons.map((person) =>
+              toStudentListItem(
+                person,
+                religionNames.get(
+                  canonicalReligionCode(person.religion, person.religion_other),
+                ),
+              ),
+            );
+          }),
     });
   }
 
@@ -441,7 +476,7 @@ export class StudentApiService {
       throw new ResponseError(404, "Student not found");
     }
 
-    const [healthRecord, healthNotes, vaccineRecords] = await Promise.all([
+    const [healthRecord, healthNotes, vaccineRecords, measurements] = await Promise.all([
       prismaClient.healthRecord.findFirst({
         where: { student_id: studentId, deleted_at: null },
       }),
@@ -450,7 +485,13 @@ export class StudentApiService {
       }),
       prismaClient.vaccineRecord.findMany({
         where: { student_id: studentId, deleted_at: null },
-        select: { vaccine_type: true, received: true },
+        select: { vaccine_type: true, received: true, updated_at: true },
+      }),
+      prismaClient.healthMeasurement.findMany({
+        where: { student_id: studentId },
+        orderBy: [{ measured_at: "desc" }, { created_at: "desc" }],
+        take: LIMITS.HEALTH_MEASUREMENTS_MAX,
+        select: { id: true, measured_at: true, height_cm: true, weight_kg: true, bmi: true, corrects_measurement_id: true },
       }),
     ]);
 
@@ -469,11 +510,26 @@ export class StudentApiService {
       user_agent: context.user_agent,
     });
 
+    const sourceDates = [
+      healthRecord?.updated_at ?? null,
+      ...healthNotes.map((note) => note.updated_at),
+      ...vaccineRecords.map((record) => record.updated_at),
+    ].filter((value): value is Date => value !== null);
+    const updatedAt = sourceDates.length > 0
+      ? new Date(Math.max(...sourceDates.map((value) => value.getTime())))
+      : null;
+
     return {
+      updated_at: updatedAt?.toISOString() ?? null,
       blood_type: healthRecord?.blood_type ?? null,
       needs_assistance: healthRecord?.needs_assistance ?? false,
       height_cm: healthRecord?.height_cm == null ? null : Number(healthRecord.height_cm),
       weight_kg: healthRecord?.weight_kg == null ? null : Number(healthRecord.weight_kg),
+      bmi: StudentApiService.bmi(
+        healthRecord?.height_cm == null ? null : Number(healthRecord.height_cm),
+        healthRecord?.weight_kg == null ? null : Number(healthRecord.weight_kg),
+      ),
+      measurements: measurements.map((measurement) => ({ id: measurement.id, measured_at: measurement.measured_at.toISOString().slice(0, 10), height_cm: measurement.height_cm === null ? null : Number(measurement.height_cm), weight_kg: measurement.weight_kg === null ? null : Number(measurement.weight_kg), bmi: measurement.bmi === null ? null : Number(measurement.bmi), corrects_measurement_id: measurement.corrects_measurement_id })),
       vaccines: Object.values(VaccineType).map((vaccine_type) => ({ vaccine_type, received: vaccineRecords.some((record) => record.vaccine_type === vaccine_type && record.received) })),
       notes: healthNotes.map((note) => ({
         category: note.category,

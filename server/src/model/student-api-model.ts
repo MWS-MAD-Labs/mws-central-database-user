@@ -21,6 +21,7 @@ import type {
   Student,
   StudentClassEnrollment,
 } from "../generated/prisma/client";
+import { canonicalReligionCode, religionDisplayName } from "../utils/religion-code";
 import {
   ConsentType,
   HealthNoteCategory,
@@ -60,6 +61,9 @@ export type StudentLookupResponse = {
   current_grade: string;
   current_class_id: string | null;
   current_class: string | null;
+  religion_code: string;
+  religion_name: string;
+  religion_other_name: string | null;
 };
 
 export type StudentLookupPerson = Person & {
@@ -73,8 +77,10 @@ export type StudentLookupPerson = Person & {
 
 export function toStudentLookupResponse(
   person: StudentLookupPerson,
+  masterReligionName?: string,
 ): StudentLookupResponse {
   const student = person.student!;
+  const religionCode = canonicalReligionCode(person.religion, person.religion_other);
 
   return {
     id: student.id,
@@ -90,6 +96,12 @@ export function toStudentLookupResponse(
     current_grade: student.current_grade.name,
     current_class_id: student.current_class_id,
     current_class: student.current_class?.name ?? null,
+    religion_code: religionCode,
+    religion_name: religionDisplayName(
+      religionCode,
+      masterReligionName ?? person.religion_other,
+    ),
+    religion_other_name: person.religion_other,
   };
 }
 
@@ -143,9 +155,10 @@ export type StudentListPerson = StudentLookupPerson & {
 
 export function toStudentListItem(
   person: StudentListPerson,
+  masterReligionName?: string,
 ): StudentListItemResponse {
   return {
-    ...toStudentLookupResponse(person),
+    ...toStudentLookupResponse(person, masterReligionName),
     enrollment_start_date:
       person.student.enrollments[0]?.start_date?.toISOString() ?? null,
   };
@@ -213,11 +226,22 @@ export function toStudentAcademicHistoryEntry(
 
 // Minimal health response guarded by a dedicated scope.
 export type StudentHealthResponse = {
+  // Latest change across the health record, health notes, and vaccination records.
+  updated_at: string | null;
   blood_type: BloodType | null;
   needs_assistance: boolean;
   // The last measure, or null before it is taken.
   height_cm: number | null;
   weight_kg: number | null;
+  bmi: number | null;
+  measurements: Array<{
+    id: string;
+    measured_at: string;
+    height_cm: number | null;
+    weight_kg: number | null;
+    bmi: number | null;
+    corrects_measurement_id: string | null;
+  }>;
   // Every vaccine the school asks for, with whether the student has had it.
   vaccines: Array<{ vaccine_type: VaccineType; received: boolean }>;
   notes: Array<{

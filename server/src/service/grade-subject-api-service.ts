@@ -15,9 +15,9 @@ export class GradeSubjectApiService {
           take: listRequest.size,
           skip: (listRequest.page - 1) * listRequest.size,
           orderBy: [{ grade: { level: "asc" } }, { subject: { name: "asc" } }, { id: "asc" }],
-          select: { grade: { select: { id: true, name: true } }, subject: { select: { id: true, name: true, pillar: true } } },
+          select: { grade: { select: { id: true, name: true } }, subject: { select: { id: true, name: true, pillar: true, is_religion_subject: true, religion_coverage_mode: true, religion_codes: true } } },
         });
-        return rows.map((row) => ({ grade_id: row.grade.id, grade_name: row.grade.name, subject_id: row.subject.id, subject_name: row.subject.name, subject_pillar: row.subject.pillar }));
+        return rows.map((row) => ({ grade_id: row.grade.id, grade_name: row.grade.name, subject_id: row.subject.id, subject_name: row.subject.name, subject_pillar: row.subject.pillar, subject_is_religion: row.subject.is_religion_subject, subject_religion_coverage_mode: row.subject.religion_coverage_mode, subject_religion_codes: row.subject.religion_codes }));
       },
     });
   }

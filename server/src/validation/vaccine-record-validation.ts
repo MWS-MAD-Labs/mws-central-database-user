@@ -15,6 +15,7 @@ export class VaccineRecordValidation {
     received: z.boolean().optional(),
     date: z.iso
       .datetime("Date must be a valid ISO-8601 datetime string")
+      .nullable()
       .optional(),
   });
 
@@ -24,6 +25,7 @@ export class VaccineRecordValidation {
     received: z.boolean().optional(),
     date: z.iso
       .datetime("Date must be a valid ISO-8601 datetime string")
+      .nullable()
       .optional(),
   });
 

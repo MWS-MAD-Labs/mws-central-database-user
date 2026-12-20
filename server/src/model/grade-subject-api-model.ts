@@ -1,4 +1,4 @@
-import type { ReportPillar } from "../generated/prisma/client";
+import type { ReportPillar, SubjectReligionCoverageMode } from "../generated/prisma/client";
 
 export type GradeSubjectListRequest = { page: number; size: number };
 
@@ -9,4 +9,7 @@ export type GradeSubjectResponseForApi = {
   subject_id: string;
   subject_name: string;
   subject_pillar: ReportPillar | null;
+  subject_is_religion: boolean;
+  subject_religion_coverage_mode: SubjectReligionCoverageMode;
+  subject_religion_codes: string[];
 };

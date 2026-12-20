@@ -12,6 +12,7 @@ import { logger } from "../lib/logger";
 import { prismaClient } from "../lib/prisma";
 import { AuditService } from "../service/audit-service";
 import { createStudentRelationAdmin } from "./relation-scope-test-utils";
+import { LIMITS } from "../constants/limits";
 
 describe("Health Note", () => {
   let studentId: string;
@@ -76,6 +77,28 @@ describe("Health Note", () => {
         where: { action: AuditAction.CREATE_HEALTH_NOTE, admin_id: admin.id },
       });
       expect(auditLog.entity_type).toBe("HealthNote");
+    });
+
+    it("limits active notes per category", async () => {
+      const { accessToken } = await AdminUserTest.createSuperAdmin();
+
+      for (let index = 0; index < LIMITS.HEALTH_NOTES_PER_CATEGORY_MAX; index += 1) {
+        const response = await TestRequest.post(
+          `/api/admin/students/${studentId}/health-notes`,
+          { category: "HEALTH_INFO", description: `Health note ${index}` },
+          accessToken,
+        );
+        expect(response.status).toBe(200);
+      }
+
+      const refused = await TestRequest.post(
+        `/api/admin/students/${studentId}/health-notes`,
+        { category: "HEALTH_INFO", description: "One too many" },
+        accessToken,
+      );
+
+      expect(refused.status).toBe(409);
+      expect((await refused.json()).errors).toContain(`${LIMITS.HEALTH_NOTES_PER_CATEGORY_MAX}`);
     });
 
     it("rejects Special Needs notes from the admin Health endpoint", async () => {

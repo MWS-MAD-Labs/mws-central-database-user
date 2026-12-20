@@ -28,6 +28,7 @@ import {
 } from "../utils/sensitive-data";
 import { HealthNoteValidation } from "../validation/health-note-validation";
 import { Validation } from "../validation/validation";
+import { LIMITS } from "../constants/limits";
 
 async function recordUnauthorizedHealthNoteAction(
   admin: AdminUser,
@@ -124,7 +125,10 @@ async function recordHealthDataAccess(
     entity_type: "Student",
     entity_id: studentId,
     admin_id: admin.id,
-    new_values: { resource: "HealthNote", full_name: student?.person.full_name ?? null },
+    new_values: {
+      resource: "HealthNote",
+      full_name: student?.person.full_name ?? null,
+    },
     ip_address: context.ip_address,
     user_agent: context.user_agent,
   });
@@ -151,6 +155,19 @@ export class HealthNoteService {
     );
 
     const created = await prismaClient.$transaction(async (tx) => {
+      const noteCount = await tx.healthNote.count({
+        where: {
+          student_id: createRequest.student_id,
+          category: createRequest.category,
+          deleted_at: null,
+        },
+      });
+      if (noteCount >= LIMITS.HEALTH_NOTES_PER_CATEGORY_MAX) {
+        throw new ResponseError(
+          409,
+          `${createRequest.category} notes are limited to ${LIMITS.HEALTH_NOTES_PER_CATEGORY_MAX} per student`,
+        );
+      }
       const newNote = await tx.healthNote.create({
         data: {
           student_id: createRequest.student_id,
@@ -212,7 +229,10 @@ export class HealthNoteService {
       throw new ResponseError(404, "Health note not found");
     }
     if (existing.category === HealthNoteCategory.SPECIAL_NEEDS) {
-      throw new ResponseError(400, "Special Needs must be managed through the Special Needs Profile");
+      throw new ResponseError(
+        400,
+        "Special Needs must be managed through the Special Needs Profile",
+      );
     }
     if (existing.deleted_at !== null) {
       throw new ResponseError(

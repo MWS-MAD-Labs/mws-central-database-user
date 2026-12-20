@@ -3,6 +3,10 @@
 export const LIMITS = {
   // Unit, building, education, job position, job level and PC activity names.
   MASTER_NAME_MAX: 50,
+  RELIGION_CODES_MAX: 20,
+  RELIGION_CODE_MAX: 64,
+  RELIGION_NAME_MAX: 100,
+  RELIGION_SORT_ORDER_MAX: 10000,
   // A height in centimetres and a weight in kilograms that a child or a teen can have; the same in the form of the admin.
   HEIGHT_CM_MIN: 30,
   HEIGHT_CM_MAX: 250,
@@ -22,6 +26,8 @@ export const LIMITS = {
   GRADE_AGE_MIN: 3,
   GRADE_AGE_MAX: 30,
   GRADE_SUBJECTS_MAX: 60,
+  IEP_CATALOG_LABEL_MAX: 200,
+  IEP_CATALOG_ITEMS_MAX: 200,
   // Academic years: the year the name starts with, and the years the dates may fall in.
   ACADEMIC_YEAR_MIN: 2000,
   ACADEMIC_YEAR_MAX: 2100,
@@ -29,4 +35,6 @@ export const LIMITS = {
   SPECIAL_NEEDS_DESCRIPTION_MAX: 1000,
   SPECIAL_NEEDS_SUMMARY_MAX: 500,
   SPECIAL_NEEDS_ACCOMMODATIONS_MAX: 1000,
+  HEALTH_NOTES_PER_CATEGORY_MAX: 10,
+  HEALTH_MEASUREMENTS_MAX: 100,
 } as const;

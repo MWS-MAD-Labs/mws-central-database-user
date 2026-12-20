@@ -71,8 +71,8 @@ describe("subjects of a grade", () => {
     expect(response.status).toBe(200);
     const mine = body.data.filter((row: { grade_id: string }) => row.grade_id === grade.id);
     expect(mine).toEqual([
-      { grade_id: grade.id, grade_name: grade.name, subject_id: art.id, subject_name: "TEST_GS Art", subject_pillar: null },
-      { grade_id: grade.id, grade_name: grade.name, subject_id: math.id, subject_name: "TEST_GS Math", subject_pillar: "INTELLECT" },
+      { grade_id: grade.id, grade_name: grade.name, subject_id: art.id, subject_name: "TEST_GS Art", subject_pillar: null, subject_is_religion: false, subject_religion_coverage_mode: "ALL", subject_religion_codes: [] },
+      { grade_id: grade.id, grade_name: grade.name, subject_id: math.id, subject_name: "TEST_GS Math", subject_pillar: "INTELLECT", subject_is_religion: false, subject_religion_coverage_mode: "ALL", subject_religion_codes: [] },
     ]);
 
     const { token: other } = await ApiClientTest.createWithToken({ scopeNames: ["employees:read"], name: "TEST_other" } as never);

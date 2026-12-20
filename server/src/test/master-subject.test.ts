@@ -68,6 +68,31 @@ describe("subjects", () => {
     expect(audit.new_values).toMatchObject({ pillar: "PRACTICAL_SKILLS" });
   });
 
+  it("stores Religion Subject coverage for report consumers", async () => {
+    const { accessToken } = await AdminUserTest.createSuperAdmin();
+
+    const created = await TestRequest.post(PATH, {
+      name: "TEST_Religion",
+      is_religion_subject: true,
+      religion_coverage_mode: "SELECTED",
+      religion_codes: ["ISLAM", "CATHOLICISM"],
+    }, accessToken);
+    expect(created.status).toBe(200);
+    expect((await created.json()).data).toMatchObject({
+      is_religion_subject: true,
+      religion_coverage_mode: "SELECTED",
+      religion_codes: ["ISLAM", "CATHOLICISM"],
+    });
+
+    const invalid = await TestRequest.post(PATH, {
+      name: "TEST_Religion_Invalid",
+      is_religion_subject: true,
+      religion_coverage_mode: "SELECTED",
+      religion_codes: [],
+    }, accessToken);
+    expect(invalid.status).toBe(400);
+  });
+
   it("is managed only by a super admin, and read by any admin", async () => {
     const viewer = await AdminUserTest.createViewer();
     expect((await TestRequest.post(PATH, { name: "TEST_Blocked" }, viewer.accessToken)).status).toBe(403);

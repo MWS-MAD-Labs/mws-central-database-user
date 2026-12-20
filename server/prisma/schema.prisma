@@ -304,6 +304,7 @@ enum AuditAction {
   CREATE_HEALTH_RECORD
   UPDATE_HEALTH_RECORD
   DELETE_HEALTH_RECORD
+  CREATE_HEALTH_MEASUREMENT
   CREATE_HEALTH_NOTE
   UPDATE_HEALTH_NOTE
   DELETE_HEALTH_NOTE
@@ -831,6 +832,7 @@ model Student {
   enrollments           StudentClassEnrollment[]
   consents              ConsentRecord[]
   health                HealthRecord?
+  health_measurements   HealthMeasurement[]
   health_notes          HealthNote[]
   special_needs_profile StudentSpecialNeedsProfile?
   pc                    PassionConnectionActivity[]
@@ -1275,6 +1277,7 @@ model AdminUser {
   updated_at         DateTime  @updatedAt
 
   audit_logs                         AuditLog[]
+  health_measurements_created        HealthMeasurement[]          @relation("HealthMeasurementCreatedBy")
   disciplinary_actions_issued        EmployeeDisciplinaryAction[]
   identifier_change_requests_made    IdentifierChangeRequest[]    @relation("IdentifierChangeRequester")
   identifier_change_requests_decided IdentifierChangeRequest[]    @relation("IdentifierChangeDecider")
@@ -1390,6 +1393,26 @@ model HealthRecord {
 
   // Soft-deleted records are restored rather than recreated.
   @@map("health_records")
+}
+
+// An append-only measurement taken for a student. HealthRecord keeps the current value; this table keeps the history.
+model HealthMeasurement {
+  id                      String              @id @default(cuid())
+  student_id              String
+  student                 Student             @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  measured_at             DateTime            @db.Date
+  height_cm               Decimal?            @db.Decimal(4, 1)
+  weight_kg               Decimal?            @db.Decimal(4, 1)
+  bmi                     Decimal?            @db.Decimal(5, 1)
+  corrects_measurement_id String?
+  corrects_measurement    HealthMeasurement?  @relation("HealthMeasurementCorrection", fields: [corrects_measurement_id], references: [id], onDelete: Restrict)
+  corrections             HealthMeasurement[] @relation("HealthMeasurementCorrection")
+  created_by_id           String?
+  created_by              AdminUser?          @relation("HealthMeasurementCreatedBy", fields: [created_by_id], references: [id], onDelete: SetNull)
+  created_at              DateTime            @default(now())
+
+  @@index([student_id, measured_at])
+  @@map("health_measurements")
 }
 
 // One profile per Special Needs student, filled when the flag is set. Free text is sensitive.
@@ -1623,18 +1646,65 @@ enum ReportPillar {
   SPIRITUAL_WELL_BEING
 }
 
+enum SubjectReligionCoverageMode {
+  ALL
+  SELECTED
+}
+
 model MasterSubject {
-  id          String                   @id @default(cuid())
-  key         String                   @unique
-  name        String                   @unique
+  id                     String                      @id @default(cuid())
+  key                    String                      @unique
+  name                   String                      @unique
   // Empty until the subject is placed under a pillar; it is not in the Mid Semester report before that.
-  pillar      ReportPillar?
-  assignments ClassTeacherAssignment[]
-  grades      GradeSubject[]
-  created_at  DateTime                 @default(now())
-  updated_at  DateTime                 @updatedAt
+  pillar                 ReportPillar?
+  is_religion_subject    Boolean                     @default(false)
+  religion_coverage_mode SubjectReligionCoverageMode @default(ALL)
+  religion_codes         String[]                    @default([]) @db.VarChar(64)
+  assignments            ClassTeacherAssignment[]
+  grades                 GradeSubject[]
+  created_at             DateTime                    @default(now())
+  updated_at             DateTime                    @updatedAt
 
   @@map("master_subjects")
+}
+
+enum IepCatalogKind {
+  PLACEMENT
+  SUBJECT
+  PERFORMANCE_AREA
+  ACCOMMODATION_INSTRUCTIONAL
+  ACCOMMODATION_ENVIRONMENT
+  ACCOMMODATION_ASSESSMENT
+  EVALUATION_METHOD
+  PARENT_COMMUNICATION
+  NON_ACADEMIC_SERVICE
+}
+
+model IepCatalogItem {
+  id         String         @id @default(cuid())
+  kind       IepCatalogKind
+  label      String         @db.VarChar(200)
+  label_key  String         @db.VarChar(200)
+  position   Int            @default(0)
+  is_active  Boolean        @default(true)
+  created_at DateTime       @default(now())
+  updated_at DateTime       @updatedAt
+
+  @@unique([kind, label_key])
+  @@index([kind, is_active, position])
+  @@map("iep_catalog_items")
+}
+
+model MasterReligion {
+  id         String   @id @default(cuid())
+  code       String   @unique @db.VarChar(64)
+  name       String   @unique @db.VarChar(100)
+  is_active  Boolean  @default(true)
+  sort_order Int      @default(0)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("master_religions")
 }
 
 // A subject of a grade. A class of the grade has it taught by its subject teacher, or by its homeroom teacher when it has none. The apps that sync classes

@@ -68,6 +68,7 @@ export const SubjectService = createSimpleMasterDataService({
   delegate: (client) => client.masterSubject as unknown as SimpleMasterDataDelegate,
   keyFrom: subjectKey,
   pillared: true,
+  religionAware: true,
   referenceChecks: [
     {
       label: "class teacher assignment(s)",

@@ -50,6 +50,15 @@ const SCOPE_DEFINITIONS = {
     description:
       "Read which students an employee is the active SE/support teacher for",
   },
+  [API_SCOPES.PC_ACTIVITY_ROOMS_READ]: {
+    description: "Read Passion Connection activity rooms and their mentors",
+  },
+  [API_SCOPES.PC_ASSIGNMENTS_READ]: {
+    description: "Read Passion Connection student placements",
+  },
+  [API_SCOPES.IEP_CATALOG_READ]: {
+    description: "Read the active IEP catalog maintained in Central",
+  },
   [API_SCOPES.APPLICATION_ENTITLEMENTS_READ]: {
     description: "Read active application entitlements by stable person ID",
   },
@@ -76,16 +85,13 @@ export async function syncApiScopes(): Promise<void> {
       });
     }
 
-    // Built-in profiles are only seeded when missing or empty (a profile can
-    // never be saved with zero scopes, so empty means it was never seeded, or
-    // its scope rows were reset with the scope catalog). After that they are
-    // ordinary rows managed from the UI, so a restart never overwrites edits.
+    // Built-in profiles add missing contract scopes without removing scopes an
+    // administrator added or changing the profile status.
     for (const definition of APPLICATION_INTEGRATION_PROFILES) {
       const existing = await tx.applicationIntegrationProfile.findUnique({
         where: { code: definition.code },
-        select: { id: true, _count: { select: { scopes: true } } },
+        select: { id: true },
       });
-      if (existing && existing._count.scopes > 0) continue;
 
       const scopes = await tx.apiScope.findMany({
         where: { name: { in: [...definition.scopeNames] } },

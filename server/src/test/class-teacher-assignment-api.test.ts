@@ -311,7 +311,7 @@ describe("Class Teacher Assignment API (internal)", () => {
       const response = await TestRequest.get("/api/internal/class-teacher-assignments?size=100", undefined, authHeader(token));
       const body = await response.json();
       expect(response.status).toBe(200);
-      return body.data.filter((item: { class_id: string }) => classIds.includes(item.class_id)) as { class_id: string; subject: string; subject_id: string | null; subject_name: string | null }[];
+      return body.data.filter((item: { class_id: string }) => classIds.includes(item.class_id)) as { class_id: string; subject: string; subject_id: string | null; subject_name: string | null; subject_is_religion: boolean; subject_religion_coverage_mode: string; subject_religion_codes: string[] }[];
     }
 
     it("gives a subject written as text a subject of its own, the same one however it is spaced or cased, and sends its id and name", async () => {
@@ -367,7 +367,7 @@ describe("Class Teacher Assignment API (internal)", () => {
       const { masterData, person, accessToken } = await subjectTeacherSetup();
       const first = await createClass(masterData.unit.id);
       const second = await createClass(masterData.unit.id);
-      const placed = await prismaClient.masterSubject.create({ data: { key: "test-dance", name: "TEST_Dance", pillar: "PASSION" } });
+      const placed = await prismaClient.masterSubject.create({ data: { key: "test-dance", name: "TEST_Dance", pillar: "PASSION", is_religion_subject: true, religion_coverage_mode: "SELECTED", religion_codes: ["ISLAM"] } });
       const loose = await prismaClient.masterSubject.create({ data: { key: "test-loose", name: "TEST_Loose" } });
       const assign = (classId: string, subject_id: string) => TestRequest.post(`/api/admin/classes/${classId}/teachers`, { employee_id: person.employee!.id, role: ClassTeacherRole.SUBJECT_TEACHER, subject_id }, accessToken);
       expect((await assign(first.id, placed.id)).status).toBe(200);
@@ -376,6 +376,7 @@ describe("Class Teacher Assignment API (internal)", () => {
       const rows = await syncRows([first.id, second.id]);
 
       expect(rows.map((row) => [row.subject_name, (row as unknown as { subject_pillar: string | null }).subject_pillar]).sort()).toEqual([["TEST_Dance", "PASSION"], ["TEST_Loose", null]]);
+      expect(rows.find((row) => row.subject_name === "TEST_Dance")).toMatchObject({ subject_is_religion: true, subject_religion_coverage_mode: "SELECTED", subject_religion_codes: ["ISLAM"] });
     });
 
     it("sends the name with no id for an assignment written before subjects were rows", async () => {

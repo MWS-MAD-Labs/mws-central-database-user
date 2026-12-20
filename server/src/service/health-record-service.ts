@@ -17,6 +17,7 @@ import {
   type RestoreHealthRecordRequest,
   type UpdateHealthRecordRequest,
 } from "../model/health-record-model";
+import { toHealthMeasurementAuditSnapshot } from "../model/health-measurement-model";
 import { AuditService } from "./audit-service";
 import { withLookupCache } from "../lib/lookup-cache";
 import { assertCanWriteNow } from "../utils/office-hours";
@@ -31,6 +32,11 @@ import { Validation } from "../validation/validation";
 
 const DUPLICATE_HEALTH_RECORD_MESSAGE =
   "A health record already exists for this student.";
+
+const bmiOf = (height: number | null, weight: number | null) => {
+  if (!height || !weight) return null;
+  return Math.round((weight / (height / 100) ** 2) * 10) / 10;
+};
 
 function rethrowAsFriendlyHealthRecordConflict(error: unknown): never {
   const fields = getUniqueConstraintFields(error);
@@ -210,6 +216,10 @@ export class HealthRecordService {
           },
           tx,
         );
+        if (newRecord.height_cm !== null || newRecord.weight_kg !== null) {
+          const measurement = await tx.healthMeasurement.create({ data: { student_id: newRecord.student_id, measured_at: new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`), height_cm: newRecord.height_cm, weight_kg: newRecord.weight_kg, bmi: bmiOf(newRecord.height_cm === null ? null : Number(newRecord.height_cm), newRecord.weight_kg === null ? null : Number(newRecord.weight_kg)), created_by_id: admin.id } });
+          await AuditService.record({ action: AuditAction.CREATE_HEALTH_MEASUREMENT, source: AuditSource.UI, entity_type: "HealthMeasurement", entity_id: measurement.id, admin_id: admin.id, new_values: toHealthMeasurementAuditSnapshot(measurement, studentFullName), ip_address: context.ip_address, user_agent: context.user_agent }, tx);
+        }
 
         return newRecord;
       });
@@ -277,6 +287,10 @@ export class HealthRecordService {
         },
         tx,
       );
+      if ((updateRequest.height_cm !== undefined || updateRequest.weight_kg !== undefined) && (updatedRecord.height_cm !== null || updatedRecord.weight_kg !== null)) {
+        const measurement = await tx.healthMeasurement.create({ data: { student_id: updatedRecord.student_id, measured_at: new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`), height_cm: updatedRecord.height_cm, weight_kg: updatedRecord.weight_kg, bmi: bmiOf(updatedRecord.height_cm === null ? null : Number(updatedRecord.height_cm), updatedRecord.weight_kg === null ? null : Number(updatedRecord.weight_kg)), created_by_id: admin.id } });
+        await AuditService.record({ action: AuditAction.CREATE_HEALTH_MEASUREMENT, source: AuditSource.UI, entity_type: "HealthMeasurement", entity_id: measurement.id, admin_id: admin.id, new_values: toHealthMeasurementAuditSnapshot(measurement, studentFullName), ip_address: context.ip_address, user_agent: context.user_agent }, tx);
+      }
 
       return updatedRecord;
     });

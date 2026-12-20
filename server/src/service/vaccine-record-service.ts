@@ -254,7 +254,7 @@ export class VaccineRecordService {
         where: { id: existing.id },
         data: {
           received: updateRequest.received,
-          date: updateRequest.date ? new Date(updateRequest.date) : undefined,
+          date: updateRequest.date === null ? null : updateRequest.date ? new Date(updateRequest.date) : undefined,
         },
       });
 

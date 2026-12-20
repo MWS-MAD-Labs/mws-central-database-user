@@ -20,6 +20,7 @@ import { pcActivityRoomRouter } from "./pc-activity-room-router";
 import { institutionRouter } from "./institution-router";
 import { majorRouter } from "./major-router";
 import { subjectRouter } from "./subject-router";
+import { religionRouter } from "./religion-router";
 import { applicationCategoryRouter } from "./application-category-router";
 import { applicationScopeRouter } from "./application-scope-router";
 import { applicationLogoRouter } from "./application-logo-router";
@@ -38,6 +39,7 @@ import {
   applicationPermissionRouter,
 } from "./application-role-router";
 import { applicationIntegrationProfileRouter } from "./application-integration-profile-router";
+import { iepCatalogRouter } from "./iep-catalog-router";
 
 export const adminRouter = new Hono();
 
@@ -75,6 +77,8 @@ adminRouter.route("/pc-activity-rooms", pcActivityRoomRouter);
 adminRouter.route("/institutions", institutionRouter);
 adminRouter.route("/majors", majorRouter);
 adminRouter.route("/subjects", subjectRouter);
+adminRouter.route("/iep-catalog", iepCatalogRouter);
+adminRouter.route("/religions", religionRouter);
 adminRouter.route("/application-categories", applicationCategoryRouter);
 adminRouter.route("/application-scopes", applicationScopeRouter);
 adminRouter.route("/application-logos", applicationLogoRouter);

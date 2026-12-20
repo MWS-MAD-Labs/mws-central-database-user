@@ -5,6 +5,7 @@ import {
   type AdminUser,
   type Prisma,
   type PrismaClient,
+  SubjectReligionCoverageMode,
 } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import { ResponseError } from "../error/response-error";
@@ -41,10 +42,10 @@ export type SimpleMasterDataDelegate = {
     orderBy: Record<string, unknown>;
   }) => Promise<SimpleMasterDataEntity[]>;
   count: (args: { where: Record<string, unknown> }) => Promise<number>;
-  create: (args: { data: { name: string; key?: string; parent_id?: string | null } }) => Promise<SimpleMasterDataEntity>;
+  create: (args: { data: { name: string; key?: string; parent_id?: string | null; is_religion_subject?: boolean; religion_coverage_mode?: SubjectReligionCoverageMode; religion_codes?: string[] } }) => Promise<SimpleMasterDataEntity>;
   update: (args: {
     where: { id: string };
-    data: { name?: string; parent_id?: string | null };
+    data: { name?: string; parent_id?: string | null; is_religion_subject?: boolean; religion_coverage_mode?: SubjectReligionCoverageMode; religion_codes?: string[] };
   }) => Promise<SimpleMasterDataEntity>;
   delete: (args: { where: { id: string } }) => Promise<SimpleMasterDataEntity>;
 };
@@ -67,12 +68,26 @@ export type SimpleMasterDataServiceConfig = {
   hierarchical?: boolean;
   // The rows have a pillar of the philosophy of the school (subjects).
   pillared?: boolean;
+  religionAware?: boolean;
 };
 
 export function createSimpleMasterDataService(
   config: SimpleMasterDataServiceConfig,
 ) {
-  const { entityLabel, entityType, delegate, referenceChecks, keyFrom, afterRename, hierarchical = false, pillared = false } = config;
+  const { entityLabel, entityType, delegate, referenceChecks, keyFrom, afterRename, hierarchical = false, pillared = false, religionAware = false } = config;
+
+  async function religionData(client: Prisma.TransactionClient, request: CreateSimpleMasterDataRequest | UpdateSimpleMasterDataRequest, existing?: SimpleMasterDataEntity) {
+    if (!religionAware) return {};
+    const enabled = request.is_religion_subject ?? existing?.is_religion_subject ?? false;
+    const mode = request.religion_coverage_mode ?? existing?.religion_coverage_mode ?? SubjectReligionCoverageMode.ALL;
+    const codes = request.religion_codes ?? existing?.religion_codes ?? [];
+    if (!enabled) return { is_religion_subject: false, religion_coverage_mode: SubjectReligionCoverageMode.ALL, religion_codes: [] as string[] };
+    if (mode === SubjectReligionCoverageMode.ALL && codes.length > 0) throw new ResponseError(400, "Selected religion codes are only allowed with Selected Religions coverage");
+    if (mode === SubjectReligionCoverageMode.SELECTED && codes.length === 0) throw new ResponseError(400, "Select at least one religion");
+    const activeCodes = await client.masterReligion.findMany({ where: { code: { in: codes }, is_active: true }, select: { code: true } });
+    if (activeCodes.length !== codes.length) throw new ResponseError(400, "Every selected religion must be an active master religion");
+    return { is_religion_subject: true, religion_coverage_mode: mode, religion_codes: codes };
+  }
 
   async function requireParent(parentId: string | null | undefined, ownId?: string) {
     if (!hierarchical || parentId === undefined || parentId === null) return;
@@ -153,6 +168,7 @@ export function createSimpleMasterDataService(
               ...(key ? { key } : {}),
               ...(hierarchical ? { parent_id: createRequest.parent_id ?? null } : {}),
               ...(pillared ? { pillar: createRequest.pillar ?? null } : {}),
+              ...(await religionData(tx, createRequest)),
             },
           });
 
@@ -229,6 +245,7 @@ export function createSimpleMasterDataService(
                 ? { parent_id: updateRequest.parent_id }
                 : {}),
               ...(pillared && updateRequest.pillar !== undefined ? { pillar: updateRequest.pillar } : {}),
+              ...(await religionData(tx, updateRequest, existing)),
             },
           });
           if (afterRename && updatedEntity.name !== existing.name) await afterRename(tx, updatedEntity, existing);

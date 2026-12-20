@@ -1,4 +1,4 @@
-import type { ClassTeacherRole, ReportPillar } from "../generated/prisma/client";
+import { SubjectReligionCoverageMode, type ClassTeacherRole, type ReportPillar } from "../generated/prisma/client";
 
 export type ClassTeacherAssignmentListRequest = {
   page: number;
@@ -10,7 +10,7 @@ export type ClassTeacherAssignmentWithRelations = {
   role: ClassTeacherRole;
   subject: string | null;
   subject_id: string | null;
-  master_subject: { pillar: ReportPillar | null } | null;
+  master_subject: { pillar: ReportPillar | null; is_religion_subject: boolean; religion_coverage_mode: SubjectReligionCoverageMode; religion_codes: string[] } | null;
   class: {
     id: string;
     name: string;
@@ -71,6 +71,9 @@ export type ClassTeacherAssignmentResponse = {
   subject_name: string | null;
   // The pillar of the philosophy of the school the subject is under, or null when it is not placed.
   subject_pillar: ReportPillar | null;
+  subject_is_religion: boolean;
+  subject_religion_coverage_mode: SubjectReligionCoverageMode;
+  subject_religion_codes: string[];
   workforce_member: ClassTeacherWorkforceMemberResponse;
   // Compatibility fields for existing employee-only consumers.
   employee_id: string | null;
@@ -124,6 +127,9 @@ export function toClassTeacherAssignmentResponse(
     subject_id: assignment.subject_id,
     subject_name: assignment.subject,
     subject_pillar: assignment.master_subject?.pillar ?? null,
+    subject_is_religion: assignment.master_subject?.is_religion_subject ?? false,
+    subject_religion_coverage_mode: assignment.master_subject?.religion_coverage_mode ?? SubjectReligionCoverageMode.ALL,
+    subject_religion_codes: assignment.master_subject?.religion_codes ?? [],
     workforce_member: workforceMember,
     employee_id: assignment.employee?.id ?? null,
     employee_email: assignment.employee?.person.email ?? null,

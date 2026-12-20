@@ -329,6 +329,35 @@ describe("Health Record", () => {
     });
   });
 
+  describe("/api/admin/students/:id/health-measurements", () => {
+    it("keeps measurements as history and updates the current health values", async () => {
+      const { accessToken } = await AdminUserTest.createSuperAdmin();
+      const path = `/api/admin/students/${studentId}/health-measurements`;
+
+      const first = await TestRequest.post(path, { measured_at: "2026-01-10", height_cm: 153.5, weight_kg: 57 }, accessToken);
+      const second = await TestRequest.post(path, { measured_at: "2026-06-10", height_cm: 160, weight_kg: 60 }, accessToken);
+
+      expect(first.status).toBe(200);
+      expect((await first.json()).data).toMatchObject({ measured_at: "2026-01-10", bmi: 24.2 });
+      expect(second.status).toBe(200);
+      expect((await second.json()).data).toMatchObject({ measured_at: "2026-06-10", bmi: 23.4 });
+
+      const history = await TestRequest.get(path, accessToken);
+      expect((await history.json()).data).toHaveLength(2);
+      const current = await TestRequest.get(`/api/admin/students/${studentId}/health-record`, accessToken);
+      expect((await current.json()).data).toMatchObject({ height_cm: 160, weight_kg: 60 });
+    });
+
+    it("requires both measurements and refuses unknown fields", async () => {
+      const { accessToken } = await AdminUserTest.createSuperAdmin();
+      const path = `/api/admin/students/${studentId}/health-measurements`;
+
+      expect((await TestRequest.post(path, { measured_at: "2026-01-10" }, accessToken)).status).toBe(400);
+      expect((await TestRequest.post(path, { measured_at: "2026-01-10", height_cm: 153 }, accessToken)).status).toBe(400);
+      expect((await TestRequest.post(path, { measured_at: "2026-01-10", height_cm: 153, weight_kg: 50, extra: true }, accessToken)).status).toBe(400);
+    });
+  });
+
   describe("PATCH /api/admin/students/:id/health-record", () => {
     it("should update a health record's fields", async () => {
       const { accessToken } = await AdminUserTest.createSuperAdmin();

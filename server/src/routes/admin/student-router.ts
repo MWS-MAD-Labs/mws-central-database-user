@@ -5,6 +5,7 @@ import { EnrollmentController } from "../../controller/admin/enrollment-controll
 import { ParentGuardianController } from "../../controller/admin/parent-guardian-controller";
 import { ConsentController } from "../../controller/admin/consent-controller";
 import { HealthRecordController } from "../../controller/admin/health-record-controller";
+import { HealthMeasurementController } from "../../controller/admin/health-measurement-controller";
 import { SpecialNeedsProfileController } from "../../controller/admin/special-needs-profile-controller";
 import { HealthNoteController } from "../../controller/admin/health-note-controller";
 import { VaccineRecordController } from "../../controller/admin/vaccine-record-controller";
@@ -178,6 +179,9 @@ studentRouter.patch("/:id/health-record/delete", (c) =>
 studentRouter.patch("/:id/health-record/restore", (c) =>
   HealthRecordController.restore(c),
 );
+studentRouter.get("/:id/health-measurements", (c) => HealthMeasurementController.list(c));
+studentRouter.post("/:id/health-measurements", (c) => HealthMeasurementController.create(c));
+studentRouter.post("/:id/health-measurements/:measurementId/correct", (c) => HealthMeasurementController.correct(c));
 
 studentRouter.post("/:id/health-notes", (c) => HealthNoteController.create(c));
 studentRouter.get("/:id/health-notes", (c) => HealthNoteController.getList(c));

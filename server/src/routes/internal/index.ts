@@ -16,6 +16,7 @@ import type { ApiClientVariables } from "../../type/hono-context";
 import { applicationCatalogApiRouter, applicationEntitlementApiRouter, applicationPermissionApiRouter, applicationTaxonomyApiRouter } from "./application-entitlement-api-router";
 import { organizationUnitApiRouter } from "./organization-unit-api-router";
 import { gradeSubjectApiRouter } from "./grade-subject-api-router";
+import { learnspaceApiRouter } from "./learningspace-api-router";
 
 export const internalRouter = new Hono<{ Variables: ApiClientVariables }>();
 
@@ -31,6 +32,7 @@ internalRouter.route("/persons", personApiRouter);
 internalRouter.route("/classes", classApiRouter);
 internalRouter.route("/academic-years", academicYearApiRouter);
 internalRouter.route("/grade-subjects", gradeSubjectApiRouter);
+internalRouter.route("/", learnspaceApiRouter);
 internalRouter.route("/class-teacher-assignments", classTeacherAssignmentApiRouter);
 internalRouter.route(
   "/student-support-assignments",
