@@ -244,7 +244,7 @@ the HttpOnly cookie only.
 | GET | `/students` | `students:read` | List/search students |
 | GET | `/students/:id` | `students:read` | Get one student |
 | GET | `/students/:id/academic-history` | `students:academic_history:read` | Enrollment history |
-| GET | `/students/:id/health` | `students:health:read` | Health record + notes |
+| GET | `/students/:id/health` | `students:health:read` | Current health record, notes, vaccines, and measurement history |
 | GET | `/students/:id/consents` | `students:consent:read` | Consent records |
 | GET | `/students/:id/support-contacts` | `students:support_contacts:read` | Support assignments |
 

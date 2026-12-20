@@ -25,6 +25,7 @@ import { unitsApi } from "../api/masterDataApi.js";
 import { isOperationalUnit } from "../utils/pcActivityUnits.js";
 import { ListPopover } from "../../../components/ui/ListPopover.jsx";
 import { pillarLabel } from "../utils/reportPillars.js";
+import { religionLabel } from "../utils/religions.js";
 
 function UnitScopeValue({ item }) {
   const names = (item.units || []).map((unit) => unit.name);
@@ -212,6 +213,8 @@ export function MasterResourcePanel({ resource }) {
                 {flag.checkboxLabel}
               </th>
             ))}
+            {resource.religionSubject ? <th className="px-4 py-3">Religion Coverage</th> : null}
+            {resource.religionMaster ? <><th className="px-4 py-3">Code</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Sort Order</th></> : null}
             {resource.unitScope ? <th className="px-4 py-3">Unit</th> : null}
             {resource.unitHierarchy ? <th className="px-4 py-3">Parent Unit</th> : null}
             {resource.pillar ? <th className="px-4 py-3">Pillar</th> : null}
@@ -234,6 +237,8 @@ export function MasterResourcePanel({ resource }) {
             colSpan={
               3 +
               (resource.flags?.length ?? 0) +
+              (resource.religionSubject ? 1 : 0) +
+              (resource.religionMaster ? 3 : 0) +
               (resource.unitScope ? 1 : 0) +
               (resource.unitHierarchy ? 1 : 0) +
               (resource.pillar ? 1 : 0) +
@@ -266,6 +271,28 @@ export function MasterResourcePanel({ resource }) {
                       </StatusBadge>
                     </td>
                   ))}
+                  {resource.religionSubject ? (
+                    <td className="px-4 py-3 text-(--mws-muted)">
+                      {!item.is_religion_subject ? 'Not a Religion Subject' : item.religion_coverage_mode === 'ALL' ? 'All Religions' : (
+                        <ListPopover
+                          label={`${(item.religion_codes || []).length} Religions`}
+                          count={(item.religion_codes || []).length}
+                          dialogLabel={`Religions covered by ${item.name}`}
+                          icon={false}
+                          mono={false}
+                          groups={[{ items: (item.religion_codes || []).map(religionLabel) }]}
+                          className="[&>button]:text-sm [&>button]:text-(--mws-burgundy)"
+                        />
+                      )}
+                    </td>
+                  ) : null}
+                  {resource.religionMaster ? (
+                    <>
+                      <td className="px-4 py-3 font-mono text-xs text-(--mws-muted)">{item.code}</td>
+                      <td className="px-4 py-3"><StatusBadge tone={item.is_active ? "green" : "neutral"}>{item.is_active ? "Active" : "Inactive"}</StatusBadge></td>
+                      <td className="px-4 py-3 text-(--mws-muted)">{item.sort_order}</td>
+                    </>
+                  ) : null}
                   {resource.unitScope ? (
                     <td className="px-4 py-3 text-(--mws-muted)">
                       <UnitScopeValue item={item} />
@@ -306,17 +333,15 @@ export function MasterResourcePanel({ resource }) {
                               Edit
                             </span>
                           </ActionsMenuItem>
-                          <ActionsMenuItem
+                          {!resource.religionMaster ? <ActionsMenuItem
                             tone="danger"
                             onClick={() => {
                               closeMenu();
                               handleDelete(item);
                             }}
                           >
-                            <span className="flex items-center gap-2">
-                              Delete
-                            </span>
-                          </ActionsMenuItem>
+                            <span className="flex items-center gap-2">Delete</span>
+                          </ActionsMenuItem> : null}
                         </>
                       )}
                     </ActionsMenu>

@@ -2,7 +2,7 @@
 
 Status tiap aplikasi terhadap [access-standard.md](access-standard.md) (versi 1.1). Diperbarui oleh siapa pun yang mengubah akses sebuah aplikasi, di commit yang sama.
 
-Tanggal pemeriksaan: 2026-11-18. Isi tabel diambil dari pembacaan kode dan dokumen, bukan dari tes otomatis (belum ada, lihat AS-15). "Belum diperiksa" berarti belum dibaca, bukan berarti sesuai.
+Tanggal pemeriksaan: 2026-12-20. Isi tabel diambil dari pembacaan kode dan dokumen, bukan dari tes otomatis (belum ada, lihat AS-15). "Belum diperiksa" berarti belum dibaca, bukan berarti sesuai.
 
 Lambang: **Ya** sesuai, **Sebagian** ada yang belum, **Tidak** belum, **?** belum diperiksa, **-** tidak berlaku.
 
@@ -42,6 +42,7 @@ Mulai `mws-central-auth` 0.13.0 ada satu implementasi bersama (`definePermission
 
 ### Learnspace
 - Manifest dan `permissions:sync` ada. Entitlement diproyeksikan dengan role key dan daftar permission apa adanya (ADR 0002).
+- Central menyediakan profil integrasi `learnspace` dengan scope roster, akademik, health, support, Passion Connection, IEP catalog, entitlement, dan permission publication. Endpoint data baru tetap memakai scope endpoint masing-masing.
 - **AS-3 tidak sesuai**: key memakai titik dua (`journey:write`, `iep:submit`, `attendance:*`) kecuali `scope.*`. Perlu diganti nama dengan alur AS-14.
 - **AS-1/AS-2 sebagian**: sebagian aturan scope di `*.policy` masih menyebut role lewat tabel `roleDerivedPermissions` sebagai default untuk keanggotaan lama (lihat ADR 0002, bagian keputusan).
 - **AS-11 sebagian**: sinkron terjadwal 15 menit untuk data sekolah; kesegaran sesi mengikuti sesi bersama.

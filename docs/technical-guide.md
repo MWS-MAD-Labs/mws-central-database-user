@@ -333,7 +333,7 @@ Endpoint utama:
 | GET | `/api/internal/students/lookup` | `students:read` |
 | GET | `/api/internal/students/:id/academic-history` | `students:academic_history:read` |
 | GET | `/api/internal/students/:id/consent-status` | `students:consent:read` |
-| GET | `/api/internal/students/:id/health` | `students:health:read` |
+| GET | `/api/internal/students/:id/health` | `students:health:read` | Current health data and measurement history |
 
 API token dibuat dari menu API Clients oleh SUPER_ADMIN. Token plaintext hanya muncul saat create atau rotate.
 

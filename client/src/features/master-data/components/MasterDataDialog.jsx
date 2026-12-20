@@ -16,6 +16,7 @@ import { unitsApi } from '../api/masterDataApi.js'
 import { distinctGradeUnits, isOperationalUnit } from '../utils/pcActivityUnits.js'
 import { ReassignmentImpactDialog } from './ReassignmentImpactDialog.jsx'
 import { REPORT_PILLARS } from '../utils/reportPillars.js'
+import { religionsApi } from '../api/masterDataApi.js'
 
 export function MasterDataDialog({
   dialog,
@@ -28,6 +29,11 @@ export function MasterDataDialog({
     name: dialog.record?.name || '',
     parentUnitId: dialog.record?.parent_id || '',
     pillar: dialog.record?.pillar || '',
+    sortOrder: dialog.record?.sort_order != null ? String(dialog.record.sort_order) : '0',
+    isActive: dialog.record?.is_active !== false,
+    isReligionSubject: Boolean(dialog.record?.is_religion_subject),
+    religionCoverageMode: dialog.record?.religion_coverage_mode || 'ALL',
+    religionCodes: dialog.record?.religion_codes || [],
     flagValues: (resource.flags ?? []).reduce(
       (acc, flag) => ({
         ...acc,
@@ -61,6 +67,12 @@ export function MasterDataDialog({
     queryFn: () => gradesApi.list({ page: 1, size: 100 }),
     enabled: Boolean(resource.academicUnitsOnly || isTeachingFlag),
   })
+  const religionsQuery = useQuery({
+    queryKey: ['master-data', 'religions', 'active'],
+    queryFn: () => religionsApi.list({ size: 100 }),
+    enabled: Boolean(resource.religionSubject),
+  })
+  const religionOptions = (religionsQuery.data?.data || []).filter((religion) => religion.is_active || values.religionCodes.includes(religion.code)).map((religion) => ({ value: religion.code, label: religion.name }))
   const unitOptions = (
     resource.academicUnitsOnly
       ? distinctGradeUnits(gradeUnitsQuery.data?.data || [])
@@ -158,6 +170,12 @@ export function MasterDataDialog({
   ) {
     missing.push(`Maximum active holders can be at most ${LIMITS.JOB_POSITION_HOLDERS_MAX}.`)
   }
+  if (resource.religionSubject && values.isReligionSubject && values.religionCoverageMode === 'SELECTED' && values.religionCodes.length === 0) {
+    missing.push('Select at least one religion.')
+  }
+  if (resource.religionMaster && (!Number.isInteger(Number(values.sortOrder)) || Number(values.sortOrder) < 0 || Number(values.sortOrder) > LIMITS.RELIGION_SORT_ORDER_MAX)) {
+    missing.push(`Sort order must be between 0 and ${LIMITS.RELIGION_SORT_ORDER_MAX}.`)
+  }
   const title =
     dialog.mode === 'create'
       ? `New ${resource.singular}`
@@ -172,6 +190,16 @@ export function MasterDataDialog({
       name: trimmedOrUndefined(values.name),
       ...(resource.unitHierarchy ? { parent_id: values.parentUnitId || null } : {}),
       ...(resource.pillar ? { pillar: values.pillar || null } : {}),
+      ...(resource.religionSubject
+        ? {
+            is_religion_subject: values.isReligionSubject,
+            religion_coverage_mode: values.isReligionSubject ? values.religionCoverageMode : 'ALL',
+            religion_codes: values.isReligionSubject && values.religionCoverageMode === 'SELECTED' ? values.religionCodes : [],
+          }
+        : {}),
+      ...(resource.religionMaster
+        ? { sort_order: Number(values.sortOrder), ...(dialog.mode === 'edit' ? { is_active: values.isActive } : {}) }
+        : {}),
       ...values.flagValues,
       ...(resource.unitScope
         ? { unit_ids: values.allUnits ? [] : values.unitIds }
@@ -261,6 +289,82 @@ export function MasterDataDialog({
               searchableThreshold={12}
             />
           </Field>
+        ) : null}
+
+        {resource.religionSubject ? (
+          <>
+            <CheckboxField
+              checked={values.isReligionSubject}
+              label="Religion Subject"
+              description="Use this subject to write separate learning objectives for students by religion."
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  isReligionSubject: event.target.checked,
+                  religionCoverageMode: event.target.checked ? current.religionCoverageMode : 'ALL',
+                  religionCodes: event.target.checked ? current.religionCodes : [],
+                }))
+              }
+            />
+            {values.isReligionSubject ? (
+              <Field
+                label="Religion Coverage"
+                hint="All Religions includes every active religion represented by students. Selected Religions limits this subject to the checked values."
+              >
+                <SearchableSelect
+                  value={values.religionCoverageMode}
+                  onChange={(religionCoverageMode) =>
+                    setValues((current) => ({ ...current, religionCoverageMode, religionCodes: religionCoverageMode === 'ALL' ? [] : current.religionCodes }))
+                  }
+                  options={[
+                    { value: 'ALL', label: 'All Religions' },
+                    { value: 'SELECTED', label: 'Selected Religions' },
+                  ]}
+                  searchableThreshold={99}
+                />
+                {values.religionCoverageMode === 'SELECTED' ? (
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {religionOptions.map((option) => (
+                      <CheckboxField
+                        key={option.value}
+                        checked={values.religionCodes.includes(option.value)}
+                        label={option.label}
+                        onChange={(event) =>
+                          setValues((current) => ({
+                            ...current,
+                            religionCodes: event.target.checked
+                              ? [...new Set([...current.religionCodes, option.value])]
+                              : current.religionCodes.filter((code) => code !== option.value),
+                          }))
+                        }
+                      />
+                    ))}
+                  </div>
+                ) : null}
+              </Field>
+            ) : null}
+          </>
+        ) : null}
+
+        {resource.religionMaster ? (
+          <>
+            <Field label="Sort Order" hint={`Lower numbers appear first. Up to ${LIMITS.RELIGION_SORT_ORDER_MAX}.`}>
+              <NumberInput
+                min={0}
+                max={LIMITS.RELIGION_SORT_ORDER_MAX}
+                value={values.sortOrder}
+                onChange={(sortOrder) => setValues((current) => ({ ...current, sortOrder }))}
+              />
+            </Field>
+            {dialog.mode === 'edit' ? (
+              <CheckboxField
+                checked={values.isActive}
+                label="Active"
+                description="Inactive religions cannot be selected for new students or Religion Subject coverage."
+                onChange={(event) => setValues((current) => ({ ...current, isActive: event.target.checked }))}
+              />
+            ) : null}
+          </>
         ) : null}
 
         {resource.unitHierarchy ? (

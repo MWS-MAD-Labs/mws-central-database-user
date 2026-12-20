@@ -102,6 +102,19 @@ tetap; nama boleh berubah.
 Key berubah ketika unit ditambah, diganti nama, atau dihapus, sehingga aplikasi
 tidak perlu membaca ulang seluruh daftar pada setiap polling.
 
+## Data Learnspace
+
+Central menyediakan profil integrasi `learnspace` dengan scope data yang diperlukan
+untuk reporting akademik dan student support. Endpoint berikut memakai paging yang
+sama (`page`, `size`, respons `data` dan `paging`):
+
+- `GET /api/internal/pc-activity-rooms` dengan `pc_activity_rooms:read` memberi room Passion Connection, periode akademik, dan mentor.
+- `GET /api/internal/pc-assignments` dengan `pc_assignments:read` memberi placement siswa ke room, status, dan tanggalnya.
+- `GET /api/internal/iep-catalog` dengan `iep_catalog:read` memberi item katalog IEP aktif yang dikelola di Central.
+
+ID pada ketiga endpoint adalah identitas Central yang stabil. Learnspace tidak boleh
+membuat ulang ID atau menganggap nama sebagai identitas.
+
 ## Assignment role per Unit
 
 Aplikasi yang mempunyai role kontekstual membaca

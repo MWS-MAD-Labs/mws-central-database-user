@@ -20,6 +20,7 @@ import {
   jobPositionsApi,
   majorsApi,
   pcActivitiesApi,
+  religionsApi,
   subjectsApi,
   unitsApi,
 } from '../api/masterDataApi.js'
@@ -136,7 +137,19 @@ const subjectResource = {
   api: subjectsApi,
   itemLabel: 'subjects',
   pillar: true,
+  religionSubject: true,
   description: 'Subjects and activities taught in classes. A subject placed under a pillar of the philosophy of the school is in the Mid Semester report.',
+}
+
+const religionResource = {
+  id: 'religions',
+  label: 'Religions',
+  singular: 'Religion',
+  icon: GraduationCap,
+  api: religionsApi,
+  itemLabel: 'religions',
+  religionMaster: true,
+  description: 'Religion codes used by students and Religion Subjects. Codes remain stable for report history.',
 }
 
 const scopeResource = {
@@ -196,6 +209,7 @@ function EmploymentTab({ section, onSection }) {
 // Master data about students and classes: the PC Activities list and the Special Ed caseload limit.
 const ACADEMIC_SECTIONS = [
   { id: 'pc-activities', label: 'PC Activities' },
+  { id: 'religions', label: 'Religions' },
   { id: 'subjects', label: 'Subjects' },
   { id: 'special-ed-caseload', label: 'Special Ed Caseload' },
   { id: 'google-accounts', label: 'Google Accounts' },
@@ -210,6 +224,8 @@ function AcademicTab({ section, onSection }) {
         <SupportCaseloadCard />
       ) : active === 'subjects' ? (
         <MasterResourcePanel resource={subjectResource} />
+      ) : active === 'religions' ? (
+        <MasterResourcePanel resource={religionResource} />
       ) : active === 'google-accounts' ? (
         <GoogleAccountsCard kind="students" />
       ) : (

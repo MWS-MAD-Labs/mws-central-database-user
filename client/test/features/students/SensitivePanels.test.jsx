@@ -14,6 +14,7 @@ describe('student sensitive panels', () => {
   it('does not request health data before explicit reveal', async () => {
     const fetchMock = createFetchRouter([
       { path: '/api/admin/students/student-1/health-record', response: jsonResponse({ data: { blood_type: 'A', needs_assistance: false } }) },
+      { path: '/api/admin/students/student-1/health-measurements', response: jsonResponse({ data: [] }) },
       { path: '/api/admin/students/student-1/health-notes?category=HEALTH_INFO', response: jsonResponse({ data: [] }) },
       { path: '/api/admin/students/student-1/health-notes?category=DIETARY_HABITS', response: jsonResponse({ data: [] }) },
     ])
@@ -32,8 +33,8 @@ describe('student sensitive panels', () => {
     expect(await screen.findByText('No health notes yet.')).toBeVisible()
     expect(screen.getByText('No dietary notes yet.')).toBeVisible()
     expect(screen.getByText('A')).toBeVisible()
-    // The record, the health info notes and the dietary notes.
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    // The record, measurements, health info notes and dietary notes.
+    expect(fetchMock).toHaveBeenCalledTimes(4)
     expect(sessionStorage.getItem('pii-reveal:student-health:student-1')).not.toBeNull()
     await waitFor(() => expect(screen.queryByText('Syncing')).not.toBeInTheDocument())
   })
@@ -52,6 +53,7 @@ describe('student sensitive panels', () => {
     sessionStorage.setItem('pii-reveal:student-health:student-1', String(Date.now()))
     globalThis.fetch = createFetchRouter([
       { path: '/api/admin/students/student-1/health-record', response: jsonResponse({ data: null }) },
+      { path: '/api/admin/students/student-1/health-measurements', response: jsonResponse({ data: [] }) },
       { path: '/api/admin/students/student-1/health-notes?category=HEALTH_INFO', response: jsonResponse({ data: [] }) },
     ])
     renderPanel(
@@ -74,16 +76,16 @@ describe('student sensitive panels', () => {
 
     await user.click(screen.getByRole('button', { name: 'Show Vaccine Records' }))
     await user.click(screen.getByRole('button', { name: 'View' }))
-    expect(await screen.findByText('No vaccine records yet.')).toBeVisible()
+    expect(await screen.findByText('Polio')).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Add Vaccine' }))
-    expect(screen.getByRole('dialog', { name: 'New Vaccine Record' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Edit Vaccine Records' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Polio' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, options]) =>
       url === '/api/admin/students/student-1/vaccine-records' && options.method === 'POST',
     )).toBe(true))
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New Vaccine Record' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit Vaccine Records' })).toBeInTheDocument())
   })
 
   it('keeps vaccine management create/edit-only', async () => {
@@ -94,8 +96,7 @@ describe('student sensitive panels', () => {
     renderPanel(<StudentVaccinePanel studentId="student-1" canWrite canViewSensitive />)
 
     expect(await screen.findByText('Polio')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Add Vaccine' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Edit Vaccine Records' })).toBeVisible()
     expect(screen.queryByRole('switch', { name: 'Show Deleted' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Restore' })).not.toBeInTheDocument()

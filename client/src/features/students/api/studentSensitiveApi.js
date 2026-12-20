@@ -204,6 +204,29 @@ export const studentSensitiveApi = {
     return response.data
   },
 
+  async listHealthMeasurements(studentId) {
+    const response = await apiRequest(
+      `/api/admin/students/${studentId}/health-measurements`,
+    )
+    return response.data || []
+  },
+
+  async createHealthMeasurement(studentId, payload) {
+    const response = await apiRequest(
+      `/api/admin/students/${studentId}/health-measurements`,
+      { method: 'POST', body: payload },
+    )
+    return response.data
+  },
+
+  async correctHealthMeasurement(studentId, measurementId, payload) {
+    const response = await apiRequest(
+      `/api/admin/students/${studentId}/health-measurements/${measurementId}/correct`,
+      { method: 'POST', body: payload },
+    )
+    return response.data
+  },
+
   async removeHealthRecord(studentId) {
     const response = await apiRequest(
       `/api/admin/students/${studentId}/health-record/delete`,

@@ -15,6 +15,7 @@ describe('StudentHealthPanel mutations', () => {
     sessionStorage.setItem('pii-reveal:student-health:student-1', String(Date.now()))
     const fetchMock = createFetchRouter([
       { path: '/api/admin/students/student-1/health-record', response: ({ method }) => method === 'POST' ? jsonResponse({ data: { blood_type: null, needs_assistance: true } }) : jsonResponse({ data: null }) },
+      { path: '/api/admin/students/student-1/health-measurements', response: jsonResponse({ data: [] }) },
       { path: '/api/admin/students/student-1/health-notes?category=HEALTH_INFO', response: jsonResponse({ data: [] }) },
       { path: '/api/admin/students/student-1/health-notes?category=DIETARY_HABITS', response: jsonResponse({ data: [] }) },
       { path: '/api/admin/students/student-1/health-notes', method: 'POST', response: jsonResponse({ data: { id: 'note-1' } }) },
@@ -23,59 +24,56 @@ describe('StudentHealthPanel mutations', () => {
     const { user } = renderPanel(<StudentHealthPanel studentId="student-1" canWrite canViewSensitive />)
     expect(await screen.findByText('No health notes yet.')).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Health Information actions' }))
-    await user.click(screen.getByRole('button', { name: 'Add Health Info Note' }))
-    const dialog = screen.getByRole('dialog', { name: 'New Health Note' })
-    expect(within(dialog).queryByText('Category')).not.toBeInTheDocument()
-    await user.type(dialog.querySelector('[data-field="description"] textarea'), 'Updated health information')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(screen.getByRole('button', { name: 'Add Health Information' }))
+    const healthFormForNote = screen.getByRole('heading', { name: 'Add Health Information' }).closest('form')
+    await user.click(within(healthFormForNote).getByRole('button', { name: 'Add Health Info Note' }))
+    await user.type(healthFormForNote.querySelector('textarea'), 'Updated health information')
+    await user.click(within(healthFormForNote).getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, options]) =>
       url.endsWith('/health-notes') && options.method === 'POST' &&
       JSON.parse(options.body).category === 'HEALTH_INFO',
     )).toBe(true))
 
-    await user.click(screen.getByRole('button', { name: 'Health Information actions' }))
-    await user.click(screen.getByRole('button', { name: 'Create Health Info' }))
-    const bloodTypeDialog = screen.getByRole('dialog', { name: 'Create Health Information' })
-    await user.click(within(bloodTypeDialog).getByRole('button', { name: 'Select Blood Type' }))
+    await user.click(screen.getByRole('button', { name: 'Add Health Information' }))
+    const healthForm = screen.getByRole('heading', { name: 'Add Health Information' }).closest('form')
+    await user.click(within(healthForm).getByRole('button', { name: 'Select Blood Type' }))
     await user.click(screen.getByRole('option', { name: 'A' }))
-    await user.click(within(bloodTypeDialog).getByRole('button', { name: 'Save' }))
+    await user.click(within(healthForm).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, options]) =>
       url.endsWith('/health-record') && options.method === 'POST' &&
       JSON.parse(options.body).blood_type === 'A',
     )).toBe(true))
   })
 
-  it('takes the height and the weight with one decimal at most, says what is out of range, and sends an empty box as taking the measure away', async () => {
+  it('takes the height and the weight with one decimal at most, validates the range, and saves a new measurement version', async () => {
     sessionStorage.setItem('pii-reveal:student-health:student-1', String(Date.now()))
     const fetchMock = createFetchRouter([
-      { path: '/api/admin/students/student-1/health-record', response: ({ method }) => method === 'PATCH' ? jsonResponse({ data: { blood_type: null, needs_assistance: false, height_cm: 153.5, weight_kg: null } }) : jsonResponse({ data: { blood_type: null, needs_assistance: false, height_cm: null, weight_kg: 57 } }) },
+      { path: '/api/admin/students/student-1/health-record', response: jsonResponse({ data: { blood_type: null, needs_assistance: false, height_cm: 150, weight_kg: 57 } }) },
+      { path: '/api/admin/students/student-1/health-measurements', response: jsonResponse({ data: [{ id: 'measurement-1', measured_at: '2026-01-01', height_cm: 150, weight_kg: 57, bmi: 25.3, corrects_measurement_id: null }] }) },
       { path: '/api/admin/students/student-1/health-notes?category=HEALTH_INFO', response: jsonResponse({ data: [] }) },
       { path: '/api/admin/students/student-1/health-notes?category=DIETARY_HABITS', response: jsonResponse({ data: [] }) },
     ])
     globalThis.fetch = fetchMock
     const { user } = renderPanel(<StudentHealthPanel studentId="student-1" canWrite canViewSensitive />)
-    expect(await screen.findByText('57 kg')).toBeVisible()
-    expect(screen.getAllByText('Not measured')).toHaveLength(1)
+    expect((await screen.findAllByText('57 kg')).length).toBe(2)
 
-    await user.click(screen.getByRole('button', { name: 'Health Information actions' }))
-    await user.click(screen.getByRole('button', { name: 'Edit Health Info' }))
-    const dialog = screen.getByRole('dialog', { name: 'Edit Health Information' })
-    const height = within(dialog).getByPlaceholderText('e.g. 153.5')
-    const weight = within(dialog).getByPlaceholderText('e.g. 57')
+    await user.click(screen.getByRole('button', { name: 'Edit Health Information' }))
+    const form = screen.getByRole('heading', { name: 'Edit Health Information' }).closest('form')
+    const height = within(form).getByPlaceholderText('e.g. 153.5')
+    await user.clear(height)
     await user.type(height, '15x3.57')
     expect(height).toHaveValue('153.5')
-    await user.clear(weight)
+    expect(within(form).getByText('24.2')).toBeVisible()
     await user.type(height, '9')
     await user.clear(height)
     await user.type(height, '10')
-    expect(within(dialog).getByText('Height is between 30 and 250.')).toBeVisible()
+    expect(within(form).getByText('Height is between 30 and 250.')).toBeVisible()
     await user.clear(height)
     await user.type(height, '153.5')
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(fetchMock.mock.calls.some(([url, options]) => url.endsWith('/health-record') && options.method === 'PATCH' && JSON.stringify(JSON.parse(options.body)) === JSON.stringify({ needs_assistance: false, height_cm: 153.5, weight_kg: null }))).toBe(true))
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, options]) => url.endsWith('/health-measurements') && options.method === 'POST' && JSON.parse(options.body).height_cm === 153.5 && JSON.parse(options.body).weight_kg === 57)).toBe(true))
   })
 
   it('edits health data without delete or restore controls', async () => {
@@ -86,6 +84,7 @@ describe('StudentHealthPanel mutations', () => {
     }
     const fetchMock = createFetchRouter([
       { path: '/api/admin/students/student-1/health-record', response: jsonResponse({ data: { blood_type: 'O', needs_assistance: false } }) },
+      { path: '/api/admin/students/student-1/health-measurements', response: jsonResponse({ data: [] }) },
       { path: '/api/admin/students/student-1/health-notes?category=HEALTH_INFO', response: jsonResponse({ data: [note] }) },
       { path: '/api/admin/students/student-1/health-notes?category=DIETARY_HABITS', response: jsonResponse({ data: [] }) },
       { path: '/api/admin/students/student-1/health-notes/note-1', method: 'PATCH', response: jsonResponse({ data: note }) },
@@ -94,11 +93,12 @@ describe('StudentHealthPanel mutations', () => {
     const { user } = renderPanel(<StudentHealthPanel studentId="student-1" canWrite canViewSensitive />)
     expect(await screen.findByText('Asthma plan')).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
-    const dialog = screen.getByRole('dialog', { name: 'Edit Health Note' })
-    await user.clear(dialog.querySelector('[data-field="description"] textarea'))
-    await user.type(dialog.querySelector('[data-field="description"] textarea'), 'Updated asthma plan')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(screen.getByRole('button', { name: 'Edit Health Information' }))
+    const form = screen.getByRole('heading', { name: 'Edit Health Information' }).closest('form')
+    const description = form.querySelector('textarea')
+    await user.clear(description)
+    await user.type(description, 'Updated asthma plan')
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, options]) =>
       url.endsWith('/health-notes/note-1') && options.method === 'PATCH',
     )).toBe(true))
@@ -106,7 +106,37 @@ describe('StudentHealthPanel mutations', () => {
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Restore' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'More Actions' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Health Information actions' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Edit Health Information' })).toBeVisible()
+  })
+
+  it('saves a correction as a new measurement version', async () => {
+    sessionStorage.setItem('pii-reveal:student-health:student-1', String(Date.now()))
+    const measurement = {
+      id: 'measurement-1', measured_at: '2026-01-01T00:00:00.000Z', height_cm: 150, weight_kg: 57,
+      bmi: 25.3, corrects_measurement_id: null,
+    }
+    const fetchMock = createFetchRouter([
+      { path: '/api/admin/students/student-1/health-record', response: jsonResponse({ data: { blood_type: 'O', needs_assistance: false, height_cm: 150, weight_kg: 57 } }) },
+      { path: '/api/admin/students/student-1/health-measurements', response: jsonResponse({ data: [measurement] }) },
+      { path: '/api/admin/students/student-1/health-notes?category=HEALTH_INFO', response: jsonResponse({ data: [] }) },
+      { path: '/api/admin/students/student-1/health-notes?category=DIETARY_HABITS', response: jsonResponse({ data: [] }) },
+      { path: '/api/admin/students/student-1/health-measurements/measurement-1/correct', method: 'POST', response: jsonResponse({ data: { ...measurement, height_cm: 151, corrects_measurement_id: 'measurement-1' } }) },
+    ])
+    globalThis.fetch = fetchMock
+    const { user } = renderPanel(<StudentHealthPanel studentId="student-1" canWrite canViewSensitive />)
+    expect((await screen.findAllByText('25.3')).length).toBe(2)
+
+    await user.click(screen.getByRole('button', { name: 'Correct Measurement' }))
+    const form = screen.getAllByRole('heading', { name: 'Correct Measurement' })[0].closest('form')
+    const height = within(form).getByPlaceholderText('e.g. 153.5')
+    await user.clear(height)
+    await user.type(height, '151')
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, options]) =>
+      url.endsWith('/health-measurements/measurement-1/correct') && options.method === 'POST' &&
+      JSON.parse(options.body).height_cm === 151 && JSON.parse(options.body).weight_kg === 57,
+    )).toBe(true))
   })
 })
 
@@ -124,8 +154,8 @@ describe('StudentPcActivitiesPanel', () => {
     reader.unmount()
 
     const writer = renderPanel(<StudentHealthPanel studentId="student-1" canWrite canViewSensitive />)
-    await writer.user.click(await screen.findByRole('button', { name: 'Health Information actions' }))
-    expect(screen.getByRole('button', { name: 'Create Health Info' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Add Health Information' })).toBeVisible()
+    await writer.user.click(screen.getByRole('button', { name: 'Add Health Information' }))
     expect(screen.getByRole('button', { name: 'Add Health Info Note' })).toBeVisible()
   })
 

@@ -1,22 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { EyeOff, Pencil, Plus, Syringe } from 'lucide-react'
+import { EyeOff, Plus, Syringe } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../../../../components/ui/Button.jsx'
 import { useConfirm } from '../../../../components/ui/useConfirm.js'
-import { CrudDialog } from '../../../../components/ui/CrudDialog.jsx'
-import {
-  CheckboxField,
-  DateField,
-  Field,
-  SearchableSelect,
-} from '../../../../components/ui/FormControls.jsx'
+import { DateField } from '../../../../components/ui/FormControls.jsx'
 import { PanelMessage } from '../../../../components/ui/PanelMessage.jsx'
 import { StatusBadge } from '../../../../components/ui/StatusBadge.jsx'
-import { cleanPayload, dateInputFromIso, isoFromDateInput } from '../../../../lib/form.js'
-import { enumOptions, formatDate, formatStatus } from '../../../../lib/format.js'
+import { dateInputFromIso, isoFromDateInput } from '../../../../lib/form.js'
+import { formatDate, formatStatus } from '../../../../lib/format.js'
 import { forgetReveal, hasRecentReveal, rememberReveal } from '../../../../lib/piiRevealMemory.js'
 import { studentSensitiveApi, vaccineTypes } from '../../api/studentSensitiveApi.js'
-import { DialogFooter, PanelFrame, SensitiveDataReveal } from './panelPrimitives.jsx'
+import { PanelFrame, SensitiveDataReveal } from './panelPrimitives.jsx'
 import { invalidateStudentRelation } from './panelHelpers.js'
 
 const studentVaccinePiiScope = (studentId) => `student-vaccine:${studentId}`
@@ -27,7 +21,9 @@ export function StudentVaccinePanel({ studentId, canWrite, canViewSensitive }) {
   const [revealed, setRevealed] = useState(
     () => Boolean(studentId) && hasRecentReveal(studentVaccinePiiScope(studentId)),
   )
-  const [dialog, setDialog] = useState(null)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState({})
+  const [baseline, setBaseline] = useState({})
 
   async function handleReveal() {
     const confirmed = await confirm({
@@ -46,23 +42,41 @@ export function StudentVaccinePanel({ studentId, canWrite, canViewSensitive }) {
     queryFn: () => studentSensitiveApi.listVaccines(studentId),
     enabled: Boolean(studentId) && canViewSensitive && revealed,
   })
-  const createMutation = useMutation({
-    meta: { successMessage: "Vaccine record added." },
-    mutationFn: (payload) => studentSensitiveApi.createVaccine(studentId, payload),
+  const saveMutation = useMutation({
+    meta: { successMessage: "Vaccine records saved." },
+    mutationFn: async (values) => {
+      const records = vaccinesQuery.data || []
+      const requests = vaccineTypes.flatMap((vaccineType) => {
+        const row = values[vaccineType]
+        const record = records.find((item) => item.vaccine_type === vaccineType)
+        if (!record && !row.received && !row.date) return []
+        const payload = {
+          received: row.received,
+          ...(row.date ? { date: isoFromDateInput(row.date) } : { date: null }),
+        }
+        return [record
+          ? studentSensitiveApi.updateVaccine(studentId, record.id, payload)
+          : studentSensitiveApi.createVaccine(studentId, { vaccine_type: vaccineType, ...payload })]
+      })
+      await Promise.all(requests)
+    },
     onSuccess: () => {
       invalidateStudentRelation(queryClient, studentId, 'vaccine-records')
-      setDialog(null)
+      setEditing(false)
     },
   })
-  const updateMutation = useMutation({
-    meta: { successMessage: "Vaccine record updated." },
-    mutationFn: ({ id, payload }) =>
-      studentSensitiveApi.updateVaccine(studentId, id, payload),
-    onSuccess: () => {
-      invalidateStudentRelation(queryClient, studentId, 'vaccine-records')
-      setDialog(null)
-    },
-  })
+
+  const startEditing = () => {
+    const values = Object.fromEntries(vaccineTypes.map((vaccineType) => {
+      const record = (vaccinesQuery.data || []).find((item) => item.vaccine_type === vaccineType)
+      return [vaccineType, { received: record?.received ?? false, date: dateInputFromIso(record?.date) }]
+    }))
+    setDraft(values)
+    setBaseline(values)
+    setEditing(true)
+  }
+  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline)
+  const records = vaccinesQuery.data || []
 
   if (!canViewSensitive) {
     return (
@@ -99,110 +113,86 @@ export function StudentVaccinePanel({ studentId, canWrite, canViewSensitive }) {
           >
             <EyeOff size={15} />
           </Button>
-          {canWrite ? <Button
-            type="button"
-            onClick={() => setDialog({ mode: 'create' })}
-            size="icon" aria-label="Add Vaccine" title="Add Vaccine"
-          >
-            <Plus size={15} />
-          </Button> : null}
+          {canWrite ? (
+            editing ? (
+              <Button type="button" variant="secondary" onClick={() => setEditing(false)}>Cancel</Button>
+            ) : (
+              <Button type="button" onClick={startEditing} size="icon" aria-label="Edit Vaccine Records" title="Edit Vaccine Records">
+                <Plus size={15} />
+              </Button>
+            )
+          ) : null}
         </>
       }
     >
-      {(vaccinesQuery.data || []).length === 0 ? (
-        <PanelMessage>No vaccine records yet.</PanelMessage>
+      {editing ? (
+        <VaccineForm
+          draft={draft}
+          isSubmitting={saveMutation.isPending}
+          dirty={dirty}
+          onChange={setDraft}
+          onSubmit={() => saveMutation.mutate(draft)}
+        />
       ) : (
         <div className="space-y-3">
-          {(vaccinesQuery.data || []).map((record) => (
-            <article key={record.id} className="min-w-0 rounded-2xl border border-(--mws-line) bg-white p-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-display text-sm font-bold text-(--mws-charcoal)">
-                      {formatStatus(record.vaccine_type)}
-                    </h3>
-                    <StatusBadge tone={record.received ? 'green' : 'amber'}>
-                      {record.received ? 'Received' : 'Pending'}
-                    </StatusBadge>
-                  </div>
-                  <p className="mt-1 text-sm text-(--mws-muted)">
-                    Date {formatDate(record.date)}
-                  </p>
+          {vaccineTypes.map((vaccineType) => {
+            const record = records.find((item) => item.vaccine_type === vaccineType)
+            return (
+            <article key={vaccineType} className="min-w-0 rounded-2xl border border-(--mws-line) bg-white p-3">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <h3 className="font-display text-sm font-bold text-(--mws-charcoal)">
+                    {formatStatus(vaccineType)}
+                  </h3>
+                  <StatusBadge tone={record?.received ? 'green' : 'amber'}>
+                    {record?.received ? 'Received' : 'Pending'}
+                  </StatusBadge>
                 </div>
-                {canWrite ? <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Edit"
-                  title="Edit"
-                  onClick={() => setDialog({ mode: 'edit', record })}
-                >
-                  <Pencil size={15} />
-                </Button> : null}
+                <p className="shrink-0 text-right text-xs text-(--mws-muted)">
+                  <span className="block font-semibold">Date</span>
+                  <span>{record?.date ? formatDate(record.date) : 'Not recorded'}</span>
+                </p>
               </div>
             </article>
-          ))}
+            )
+          })}
         </div>
       )}
-
-      {canWrite && dialog ? (
-        <VaccineDialog
-          dialog={dialog}
-          isSubmitting={createMutation.isPending || updateMutation.isPending}
-          onClose={() => setDialog(null)}
-          onSubmit={(payload) => {
-            if (dialog.mode === 'create') createMutation.mutate(payload)
-            else updateMutation.mutate({ id: dialog.record.id, payload })
-          }}
-        />
-      ) : null}
     </PanelFrame>
   )
 }
 
-function VaccineDialog({ dialog, isSubmitting, onClose, onSubmit }) {
-  const [values, setValues] = useState(() => ({
-    vaccine_type: dialog.record?.vaccine_type || 'POLIO',
-    received: dialog.record?.received ?? true,
-    date: dateInputFromIso(dialog.record?.date),
-  }))
-
-  function submit(event) {
-    event.preventDefault()
-    onSubmit(cleanPayload({
-      vaccine_type: dialog.mode === 'create' ? values.vaccine_type : undefined,
-      received: values.received,
-      date: isoFromDateInput(values.date),
-    }))
-  }
-
+function VaccineForm({ draft, isSubmitting, dirty, onChange, onSubmit }) {
   return (
-    <CrudDialog
-      title={dialog.mode === 'create' ? 'New Vaccine Record' : 'Edit Vaccine Record'}
-      onClose={onClose}
-      footer={<DialogFooter form="vaccine-form" isSubmitting={isSubmitting} onClose={onClose} />}
-    >
-      <form id="vaccine-form" className="grid gap-4 md:grid-cols-2" onSubmit={submit} noValidate>
-        <Field label="Vaccine Type">
-          <SearchableSelect
-            disabled={dialog.mode !== 'create'}
-            value={values.vaccine_type}
-            onChange={(value) => setValues({ ...values, vaccine_type: value })}
-            options={enumOptions(vaccineTypes)}
-            placeholder="Select Vaccine Type"
-            searchPlaceholder="Search Vaccine Type"
-          />
-        </Field>
-        <Field label="Date">
-          <DateField value={values.date} onChange={(event) => setValues({ ...values, date: event.target.value })} />
-        </Field>
-        <CheckboxField
-          label="Received"
-          checked={values.received}
-          onChange={(event) => setValues({ ...values, received: event.target.checked })}
-          className="md:col-span-2"
-        />
-      </form>
-    </CrudDialog>
+    <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); onSubmit() }} noValidate>
+      {vaccineTypes.map((vaccineType) => {
+        const row = draft[vaccineType] || { received: false, date: '' }
+        return (
+          <article key={vaccineType} className="rounded-2xl border border-(--mws-line) bg-white p-3">
+            <div className="grid gap-4 sm:grid-cols-[1fr_10rem] sm:items-end">
+              <label className="flex min-h-11 items-center gap-3 rounded-xl border border-(--mws-line) bg-(--mws-soft) px-3 py-2.5 text-sm text-(--mws-charcoal)">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-(--mws-burgundy)"
+                  checked={row.received}
+                  onChange={(event) => onChange({ ...draft, [vaccineType]: { ...row, received: event.target.checked } })}
+                />
+                <span className="font-medium">{formatStatus(vaccineType)}</span>
+              </label>
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-(--mws-muted)">Date</p>
+                <DateField
+                  value={row.date}
+                  onChange={(event) => onChange({ ...draft, [vaccineType]: { ...row, date: event.target.value } })}
+                />
+              </div>
+            </div>
+          </article>
+        )
+      })}
+      <div className="flex justify-end gap-2 pt-1">
+        <Button type="submit" loading={isSubmitting} disabled={isSubmitting || !dirty}>Save</Button>
+      </div>
+    </form>
   )
 }
