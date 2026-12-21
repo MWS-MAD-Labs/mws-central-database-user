@@ -47,8 +47,17 @@ async function createTeachingEmployee(email: string): Promise<{ id: string; pers
   return person.employee!;
 }
 
+// A student is on the Special Education list with the flag, a profile and an active class.
+async function makeSpecialNeeds(id: string, current_class_id?: string) {
+  await prismaClient.student.update({ where: { id }, data: { sn: true, ...(current_class_id ? { current_class_id } : {}) } });
+  await prismaClient.studentSpecialNeedsProfile.create({
+    data: { student_id: id, needs: { create: { need_type: "OTHER", description: "Test Special Needs profile." } } },
+  });
+}
+
 describe("Student Support Assignment API (internal)", () => {
   let studentId: string;
+  let classId: string;
 
   // Delete students first because employee assignment FKs do not cascade.
   async function cleanup() {
@@ -77,10 +86,8 @@ describe("Student Support Assignment API (internal)", () => {
       gradeId: student.student!.current_grade_id,
       academicYearId: student.student!.join_academic_year_id,
     });
-    await prismaClient.student.update({ where: { id: studentId }, data: { sn: true, current_class_id: klass.id } });
-    await prismaClient.studentSpecialNeedsProfile.create({
-      data: { student_id: studentId, needs: { create: { need_type: "OTHER", description: "Test Special Needs profile." } } },
-    });
+    classId = klass.id;
+    await makeSpecialNeeds(studentId, classId);
   });
 
   afterEach(async () => {
@@ -146,7 +153,7 @@ describe("Student Support Assignment API (internal)", () => {
       expect(body.data[0].workforce_member.person_id).toBe(teacher.person_id);
     });
 
-    it("leaves out the assignment of a student who is archived or no longer active, and archiving ends it", async () => {
+    it("leaves out the assignment of a student who is archived, no longer active or not on the Special Education list, and archiving ends it", async () => {
       const { accessToken } = await AdminUserTest.createSuperAdmin();
       const teacher = await createTeachingEmployee("test_seapi_teacher_archived@millennia21.id");
       const assignment = await prismaClient.studentSupportAssignment.create({
@@ -164,6 +171,12 @@ describe("Student Support Assignment API (internal)", () => {
       await prismaClient.student.update({ where: { id: studentId }, data: { status: "WITHDRAWN" } });
       expect(await listed()).toBe(0);
       await prismaClient.student.update({ where: { id: studentId }, data: { status: "ACTIVE" } });
+
+      // A legacy student with the flag but no profile is not on the Special Education list, so neither is the assignment, until the profile is written.
+      await prismaClient.studentSpecialNeedsProfile.deleteMany({ where: { student_id: studentId } });
+      expect(await listed()).toBe(0);
+      await makeSpecialNeeds(studentId);
+      expect(await listed()).toBe(1);
 
       const archived = await TestRequest.patch(`/api/admin/students/delete/${studentId}`, {}, accessToken);
       expect(archived.status).toBe(200);
@@ -183,6 +196,7 @@ describe("Student Support Assignment API (internal)", () => {
           nis: `96001${String(index).padStart(2, "0")}`,
         });
         expected.push(student.email);
+        await makeSpecialNeeds(student.student!.id, classId);
         await prismaClient.studentSupportAssignment.create({
           data: {
             // Reverse id order, so only the id tie-breaker returns them sorted.

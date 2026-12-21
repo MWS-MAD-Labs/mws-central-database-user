@@ -1,4 +1,4 @@
-import { StudentStatus, type Prisma } from "../generated/prisma/client";
+import { ClassStatus, StudentStatus, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuditRequestContext } from "../model/audit-log-model";
 import { paginate, type Pageable } from "../model/page-model";
@@ -35,8 +35,15 @@ export class StudentSupportAssignmentApiService {
     const whereClause: Prisma.StudentSupportAssignmentWhereInput = {
       end_date: null,
       deleted_at: null,
-      // An archived or inactive student has no SE teacher to sync.
-      student: { deleted_at: null, status: StudentStatus.ACTIVE },
+      // The same students as the Special Education list: an archived, inactive or unprofiled student has no SE teacher to sync.
+      student: {
+        deleted_at: null,
+        status: StudentStatus.ACTIVE,
+        sn: true,
+        special_needs_profile: { deleted_at: null },
+        current_class_id: { not: null },
+        current_class: { status: ClassStatus.ACTIVE },
+      },
     };
 
     return paginate(listRequest.page, listRequest.size, {
