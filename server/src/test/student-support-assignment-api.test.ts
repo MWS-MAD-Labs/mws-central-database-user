@@ -146,6 +146,32 @@ describe("Student Support Assignment API (internal)", () => {
       expect(body.data[0].workforce_member.person_id).toBe(teacher.person_id);
     });
 
+    it("leaves out the assignment of a student who is archived or no longer active, and archiving ends it", async () => {
+      const { accessToken } = await AdminUserTest.createSuperAdmin();
+      const teacher = await createTeachingEmployee("test_seapi_teacher_archived@millennia21.id");
+      const assignment = await prismaClient.studentSupportAssignment.create({
+        data: { student_id: studentId, employee_id: teacher.id, role: StudentSupportRole.SPECIAL_ED },
+      });
+      const { token } = await ApiClientTest.createWithToken({ scopeNames: [READ_SCOPE] });
+      const listed = async () => {
+        const response = await TestRequest.get("/api/internal/student-support-assignments", undefined, authHeader(token));
+        expect(response.status).toBe(200);
+        return ((await response.json()).data as { employee_id: string | null }[]).filter((item) => item.employee_id === teacher.id).length;
+      };
+      expect(await listed()).toBe(1);
+
+      // A student who left is not given to an application, even while the assignment is still open.
+      await prismaClient.student.update({ where: { id: studentId }, data: { status: "WITHDRAWN" } });
+      expect(await listed()).toBe(0);
+      await prismaClient.student.update({ where: { id: studentId }, data: { status: "ACTIVE" } });
+
+      const archived = await TestRequest.patch(`/api/admin/students/delete/${studentId}`, {}, accessToken);
+      expect(archived.status).toBe(200);
+      expect(await listed()).toBe(0);
+      const ended = await prismaClient.studentSupportAssignment.findUniqueOrThrow({ where: { id: assignment.id } });
+      expect(ended.end_date).not.toBeNull();
+    });
+
     it("pages assignments that share created_at in a stable order", async () => {
       const teacher = await createTeachingEmployee("test_seapi_teacher_page@millennia21.id");
       // Inserted straight into the table, so the caseload limit does not apply here.

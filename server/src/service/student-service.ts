@@ -2548,6 +2548,11 @@ export class StudentService {
           nisn: null,
         },
       });
+      // An archived student keeps no SE teacher.
+      await tx.studentSupportAssignment.updateMany({
+        where: { student_id: request.id, end_date: null, deleted_at: null },
+        data: { end_date: deletedAt },
+      });
 
       await AuditService.record(
         {
