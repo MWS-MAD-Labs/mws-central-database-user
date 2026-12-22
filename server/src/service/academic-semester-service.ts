@@ -31,20 +31,37 @@ export function defaultSemesterDates(start: Date, end: Date): SemesterInput[] {
   const firstEnd = midpointDate(start, end);
   const secondStart = new Date(firstEnd.getTime() + DAY_MS);
   return [
-    { name: semesterName(1), start_date: start, end_date: firstEnd, half_end_date: midpointDate(start, firstEnd) },
-    { name: semesterName(2), start_date: secondStart, end_date: end, half_end_date: midpointDate(secondStart, end) },
+    {
+      name: semesterName(1),
+      start_date: start,
+      end_date: firstEnd,
+      half_end_date: midpointDate(start, firstEnd),
+    },
+    {
+      name: semesterName(2),
+      start_date: secondStart,
+      end_date: end,
+      half_end_date: midpointDate(secondStart, end),
+    },
   ];
 }
 
 // A semester from a request: the half defaults to the middle when it was not sent.
-export function toSemesterInput(item: { name?: string; start_date: string; end_date: string; half_end_date?: string }): SemesterInput {
+export function toSemesterInput(item: {
+  name?: string;
+  start_date: string;
+  end_date: string;
+  half_end_date?: string;
+}): SemesterInput {
   const start = new Date(item.start_date);
   const end = new Date(item.end_date);
   return {
     name: "",
     start_date: start,
     end_date: end,
-    half_end_date: item.half_end_date ? new Date(item.half_end_date) : midpointDate(start, end),
+    half_end_date: item.half_end_date
+      ? new Date(item.half_end_date)
+      : midpointDate(start, end),
   };
 }
 
@@ -55,14 +72,17 @@ function assertDatesFit(
   end: Date,
   others: Pick<AcademicSemester, "name" | "start_date" | "end_date">[],
 ) {
-  if (start > end) throw new ResponseError(400, "The start date cannot be after the end date");
+  if (start > end)
+    throw new ResponseError(400, "The start date cannot be after the end date");
   if (start < year.start_date || (year.end_date && end > year.end_date)) {
     throw new ResponseError(
       400,
       `The semester has to be inside ${year.name}, which runs from ${day(year.start_date)}${year.end_date ? ` to ${day(year.end_date)}` : ""}`,
     );
   }
-  const clash = others.find((other) => start <= other.end_date && end >= other.start_date);
+  const clash = others.find(
+    (other) => start <= other.end_date && end >= other.start_date,
+  );
   if (clash) {
     throw new ResponseError(
       400,
@@ -71,7 +91,12 @@ function assertDatesFit(
   }
 }
 
-export type SemesterInput = { name: string; start_date: Date; end_date: Date; half_end_date: Date };
+export type SemesterInput = {
+  name: string;
+  start_date: Date;
+  end_date: Date;
+  half_end_date: Date;
+};
 
 // The name of a semester is its place in the year, never typed.
 export const semesterName = (position: number) => `Semester ${position}`;
@@ -82,7 +107,10 @@ export function assertSemesterSet<T extends SemesterInput>(
   items: T[],
 ): T[] {
   if (items.length > MAX_SEMESTERS) {
-    throw new ResponseError(400, `A year can have at most ${MAX_SEMESTERS} semesters`);
+    throw new ResponseError(
+      400,
+      `A year can have at most ${MAX_SEMESTERS} semesters`,
+    );
   }
   const sorted = [...items]
     .sort((a, b) => a.start_date.getTime() - b.start_date.getTime())
@@ -90,7 +118,10 @@ export function assertSemesterSet<T extends SemesterInput>(
   const seen: T[] = [];
   for (const item of sorted) {
     assertDatesFit(year, item.start_date, item.end_date, seen);
-    if (item.half_end_date < item.start_date || item.half_end_date >= item.end_date) {
+    if (
+      item.half_end_date < item.start_date ||
+      item.half_end_date >= item.end_date
+    ) {
       throw new ResponseError(
         400,
         `The first half of ${item.name} has to end on a day inside it, before the last day (${day(item.start_date)} to ${day(item.end_date)})`,
@@ -139,16 +170,25 @@ export async function syncSemestersForYear(
   items: SemesterChange[],
   context: AuditRequestContext = {},
 ) {
-  const current = await tx.academicSemester.findMany({ where: { academic_year_id: yearId } });
+  const current = await tx.academicSemester.findMany({
+    where: { academic_year_id: yearId },
+  });
   const byId = new Map(current.map((row) => [row.id, row]));
   for (const item of items) {
-    if (item.id && !byId.has(item.id)) throw new ResponseError(404, "Semester not found");
+    if (item.id && !byId.has(item.id))
+      throw new ResponseError(404, "Semester not found");
   }
   const keep = new Set(items.flatMap((item) => (item.id ? [item.id] : [])));
   const audit = (
-    action: "CREATE_ACADEMIC_SEMESTER" | "UPDATE_ACADEMIC_SEMESTER" | "DELETE_ACADEMIC_SEMESTER",
+    action:
+      | "CREATE_ACADEMIC_SEMESTER"
+      | "UPDATE_ACADEMIC_SEMESTER"
+      | "DELETE_ACADEMIC_SEMESTER",
     id: string,
-    extra: { old_values?: ReturnType<typeof toAcademicSemesterAuditSnapshot>; new_values?: ReturnType<typeof toAcademicSemesterAuditSnapshot> },
+    extra: {
+      old_values?: ReturnType<typeof toAcademicSemesterAuditSnapshot>;
+      new_values?: ReturnType<typeof toAcademicSemesterAuditSnapshot>;
+    },
   ) =>
     AuditService.record(
       {
@@ -166,11 +206,16 @@ export async function syncSemestersForYear(
 
   for (const row of current.filter((item) => !keep.has(item.id))) {
     await tx.academicSemester.delete({ where: { id: row.id } });
-    await audit(AuditAction.DELETE_ACADEMIC_SEMESTER, row.id, { old_values: toAcademicSemesterAuditSnapshot(row) });
+    await audit(AuditAction.DELETE_ACADEMIC_SEMESTER, row.id, {
+      old_values: toAcademicSemesterAuditSnapshot(row),
+    });
   }
   // Park the kept rows first so a swap of names or places does not hit the unique keys.
   for (const [index, id] of [...keep].entries()) {
-    await tx.academicSemester.update({ where: { id }, data: { position: 100 + index, name: `~${id}` } });
+    await tx.academicSemester.update({
+      where: { id },
+      data: { position: 100 + index, name: `~${id}` },
+    });
   }
   for (const [index, item] of items.entries()) {
     const data = {
@@ -182,7 +227,10 @@ export async function syncSemestersForYear(
     };
     if (item.id) {
       const before = byId.get(item.id)!;
-      const row = await tx.academicSemester.update({ where: { id: item.id }, data });
+      const row = await tx.academicSemester.update({
+        where: { id: item.id },
+        data,
+      });
       const changed =
         before.name !== row.name ||
         before.position !== row.position ||
@@ -196,15 +244,24 @@ export async function syncSemestersForYear(
         });
       }
     } else {
-      const row = await tx.academicSemester.create({ data: { academic_year_id: yearId, ...data } });
-      await audit(AuditAction.CREATE_ACADEMIC_SEMESTER, row.id, { new_values: toAcademicSemesterAuditSnapshot(row) });
+      const row = await tx.academicSemester.create({
+        data: { academic_year_id: yearId, ...data },
+      });
+      await audit(AuditAction.CREATE_ACADEMIC_SEMESTER, row.id, {
+        new_values: toAcademicSemesterAuditSnapshot(row),
+      });
     }
   }
 }
 
 export class AcademicSemesterService {
-  static async list(academicYearId: string): Promise<AcademicSemesterResponse[]> {
-    const year = await prismaClient.academicYear.findUnique({ where: { id: academicYearId }, select: { id: true } });
+  static async list(
+    academicYearId: string,
+  ): Promise<AcademicSemesterResponse[]> {
+    const year = await prismaClient.academicYear.findUnique({
+      where: { id: academicYearId },
+      select: { id: true },
+    });
     if (!year) throw new ResponseError(404, "Academic year not found");
     const rows = await prismaClient.academicSemester.findMany({
       where: { academic_year_id: academicYearId },
