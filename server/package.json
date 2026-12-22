@@ -14,6 +14,8 @@
     "seed:dev:academic:clean": "bun run seed/dev-data-academic.ts --clean",
     "seed:dev:student": "bun run seed/dev-data-student.ts",
     "seed:dev:student:clean": "bun run seed/dev-data-student.ts --clean",
+    "seed:dev:se-student": "bun run seed/dev-data-se-student.ts",
+    "seed:dev:se-student:clean": "bun run seed/dev-data-se-student.ts --clean",
     "seed:dev:flow-sandbox": "bun run seed/dev-data-flow-sandbox.ts",
     "seed:dev:flow-sandbox:clean": "bun run seed/dev-data-flow-sandbox.ts --clean",
     "reset:test-data": "bun run seed/reset-test-data.ts",
